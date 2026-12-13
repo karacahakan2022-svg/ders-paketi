@@ -56,6 +56,13 @@ def _hafta(job: dict, p: Progress) -> dict:
     return hafta.produce(job, p.step)
 
 
+@handler("video")
+def _video(job: dict, p: Progress) -> dict:
+    """Haftanın videolarını son sunuma model çağrısı olmadan işler."""
+    from . import hafta
+    return hafta.apply_videos(job, p.step)
+
+
 @handler("sinav")
 def _sinav(job: dict, p: Progress) -> dict:
     """Vize ya da final: A/B kitapçık ve cevap anahtarı (3. aşama)."""

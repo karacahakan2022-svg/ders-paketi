@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -42,6 +42,12 @@ export const api = {
   usage: () => request<Usage>('/api/me/usage'),
   feedback: (b: { kind: 'hafta' | 'sinav'; draft_id: string; minutes_manual: number; minutes_review: number; quality: number | null; note: string }) =>
     request<unknown>('/api/feedback', { method: 'POST', body: json(b) }),
+  videos: (cid: string, w: number) => request<WeekVideos>(`/api/courses/${cid}/weeks/${w}/videos`),
+  suggestVideos: (cid: string, w: number, refresh = false) =>
+    request<{ available: boolean; items: VideoSuggestion[]; query: string }>(`/api/courses/${cid}/weeks/${w}/videos/suggest${refresh ? '?refresh=1' : ''}`),
+  addVideo: (cid: string, w: number, url: string) => request<WeekVideo>(`/api/courses/${cid}/weeks/${w}/videos`, { method: 'POST', body: json({ url }) }),
+  deleteVideo: (cid: string, w: number, id: string) => request<void>(`/api/courses/${cid}/weeks/${w}/videos/${id}`, { method: 'DELETE' }),
+  applyVideos: (cid: string, w: number) => request<unknown>(`/api/courses/${cid}/weeks/${w}/videos/apply`, { method: 'POST' }),
   archiveCourse: (id: string) => request<Course>(`/api/courses/${id}/archive`, { method: 'POST' }),
   unarchiveCourse: (id: string) => request<Course>(`/api/courses/${id}/unarchive`, { method: 'POST' }),
   updateMe: (b: MeUpdate) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),

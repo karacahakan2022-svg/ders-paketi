@@ -224,6 +224,15 @@ def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, lis
     return "\n\n".join(parts), used
 
 
+def course_accent(profile: CourseProfile) -> str | None:
+    if profile.formats.get("sunum", "oto") != "standart":
+        eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
+    else:
+        eff = formats.effective(None)
+    accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+    return accent.lstrip("#").upper() if accent else None
+
+
 # --- Ana iş ------------------------------------------------------------------------------
 
 def produce(job: dict, step) -> dict:
@@ -245,14 +254,7 @@ def produce(job: dict, step) -> dict:
     instruction = (payload.get("instruction") or "").strip()[:2000]
 
     inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s", (profile.institution_id,)) if profile.institution_id else None
-    accent = None
-    if profile.formats.get("sunum", "oto") != "standart":
-        eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
-        accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
-    else:
-        eff = formats.effective(None)
-        accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
-    accent = accent.lstrip("#").upper() if accent else None
+    accent = course_accent(profile)
 
     cfg = toolkit_config(course, profile, owner, inst, accent)
     cfg["refs_placement"] = st["refs_placement"]
@@ -312,6 +314,8 @@ def produce(job: dict, step) -> dict:
         step("Anlatım notu ve PDF hazırlanıyor")
         ws.run("build2/notes2.py", str(ws.dir / "json" / f"{first}.json"),
                str(ws.dir / "json" / "en.json") if len(langs) == 2 else "-", str(notes))
+        step("Konuya uygun video aranıyor")
+        videos_used = add_videos(course, week, wp, layout, usage, pptx, accent)
         ws.run("build/finalize_meta.py", str(pptx), str(notes))
         ws.run("build2/fix_pptx_app.py", str(pptx))
         pdf = ws.soffice_pdf(pptx)
@@ -352,7 +356,71 @@ def produce(job: dict, step) -> dict:
              Jsonb([o["filename"] for o in outs]), job["id"]),
         )
         return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
-                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources,
+                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used,
                 "outputs": outs, "usage": usage.as_dict()}
+    finally:
+        ws.close()
+
+
+# --- Videolar -----------------------------------------------------------------------
+
+def add_videos(course: dict, week: int, wp, layout: str, usage, pptx: Path, accent: str | None) -> list[str]:
+    """Haftada video yoksa sistem konuya uyan bir YouTube videosu bulur; haftanın videoları sunuma işlenir.
+    Video aranamazsa (anahtar yok, ağ hatası) üretim videosuz sürer."""
+    from . import video
+    try:
+        video.auto_add(course, week, wp.topic_tr if wp else "", wp.topic_en if wp else "", layout, usage)
+    except Exception:  # noqa: BLE001
+        log.exception("video aranamadı")
+    vids = video.week_videos(course["id"], week)
+    if vids:
+        video.insert_slides(pptx, vids, layout, accent)
+    return [v["url"] for v in vids]
+
+
+def apply_videos(job: dict, step) -> dict:
+    """Hocanın video değişikliğini son taslağın sunumuna model çağrısı olmadan işler (kredi düşmez)."""
+    from . import video
+    week = int((job.get("payload") or {}).get("week", 0))
+    course = db.fetchone(
+        "select id::text, owner_id::text, code, name_tr, name_en, term, profile from public.courses where id=%s",
+        (job["course_id"],))
+    if not course:
+        raise ProduceError("Ders bulunamadı.")
+    draft = db.fetchone(
+        "select id::text, version, language_layout from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
+        (course["id"], week))
+    if not draft:
+        raise ProduceError("Bu hafta henüz üretilmedi; videolar ilk üretimde sunuma girer.")
+    outs = {r["fmt"]: r for r in db.fetchall(
+        "select id::text, fmt, filename, storage_path from public.outputs where draft_id=%s and doc='sunum'", (draft["id"],))}
+    if "pptx" not in outs:
+        raise ProduceError("Sunum dosyası bulunamadı.")
+    profile = CourseProfile.model_validate(course["profile"] or {})
+    owner = db.fetchone("select full_name, title from public.app_users where id=%s", (course["owner_id"],)) or {}
+    inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s",
+                       (profile.institution_id,)) if profile.institution_id else None
+    accent = course_accent(profile)
+    ws = Workspace(toolkit_config(course, profile, owner, inst, accent))
+    try:
+        step("Videolar sunuma işleniyor")
+        pptx = ws.dir / "out" / outs["pptx"]["filename"]
+        pptx.write_bytes(storage().get(outs["pptx"]["storage_path"]))
+        vids = video.week_videos(course["id"], week)
+        n = video.insert_slides(pptx, vids, draft["language_layout"], accent)
+        ws.run("build2/fix_pptx_app.py", str(pptx))
+        step("PDF hazırlanıyor")
+        pdf = ws.soffice_pdf(pptx)
+        for fmt, path in (("pptx", pptx), ("pdf", pdf)):
+            if fmt not in outs:
+                continue
+            b = path.read_bytes()
+            storage().put(outs[fmt]["storage_path"], b, MIME[fmt])
+            db.execute("update public.outputs set size_bytes=%s where id=%s", (len(b), outs[fmt]["id"]))
+        db.execute(
+            "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
+            (course["id"], course["owner_id"], f"{week}. haftanın videolarını sunuma işle",
+             f"{week}. hafta sürüm {draft['version']}: {n} video sayfası", Jsonb([outs["pptx"]["filename"]]), job["id"]))
+        return {"week": week, "draft_id": draft["id"], "videos": n}
     finally:
         ws.close()

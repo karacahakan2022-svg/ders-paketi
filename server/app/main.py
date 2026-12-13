@@ -77,6 +77,7 @@ def health(detay: int = 0) -> dict:
         "denetim": checks,
         "eksikler": [todo[k] for k, v in checks.items() if not v and k in todo],
         "varsayilan_plan": os.environ.get("DEFAULT_PLAN", "tek"),
+        "video_onerisi": bool(os.environ.get("YOUTUBE_API_KEY")),   # isteğe bağlı; yoksa video yalnız hocanın bağlantısıyla
         "kaynak_indeksi": {"bekleyen": idx.get("waiting", 0), "hatali": idx.get("failed", 0)},
     }
 
@@ -856,6 +857,114 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
     _log_decision(course_id, user, body.instruction.strip() or f"{week}. haftayı üret",
                   "Üretim kuyruğa alındı: " + ", ".join(f"{k}={v}" for k, v in st.items()), job_id=job["id"])
     return {**job, "settings": st}
+
+
+# --- Videolar --------------------------------------------------------------------------
+
+class VideoIn(BaseModel):
+    url: str = Field(min_length=10, max_length=500)
+
+
+def _video_course(course_id: str, week: int, user: User) -> dict:
+    course = _own_course(course_id, user)
+    _week_no(week)
+    return {**course, "owner_id": user.id}
+
+
+def _week_topic(course: dict, week: int) -> tuple[str, str]:
+    w = next((x for x in (course["profile"] or {}).get("weeks", []) if x.get("week") == week), {})
+    return w.get("topic_tr", ""), w.get("topic_en", "")
+
+
+def _video_query(course: dict, week: int) -> tuple[str, str]:
+    from . import video
+    draft = db.fetchone("select language_layout from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
+                        (course["id"], week))
+    tr, en = _week_topic(course, week)
+    return video.build_query(course, tr, en, (draft or {}).get("language_layout", "TR-EN"))
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/videos")
+def list_videos(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    from . import video
+    course = _video_course(course_id, week, user)
+    job = db.fetchone(
+        """select id::text, status, step, error, created_at, finished_at from public.jobs
+           where course_id=%s and kind='video' and week=%s order by created_at desc limit 1""", (course["id"], week))
+    return {"items": video.week_videos(course["id"], week), "job": job,
+            "suggest_available": bool(video.api_key()), "max": video.MAX_PER_WEEK}
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/videos/suggest")
+def suggest_videos(course_id: str, week: int, refresh: int = 0, user: User = Depends(current_user)) -> dict:
+    from . import video
+    course = _video_course(course_id, week, user)
+    if not video.api_key():
+        return {"available": False, "items": [], "query": ""}
+    query, lang = _video_query(course, week)
+    have = {v["video_id"] for v in video.week_videos(course["id"], week)}
+    items = [i for i in video.suggestions(course, week, query, lang, refresh=bool(refresh)) if i["video_id"] not in have]
+    return {"available": True, "items": items, "query": query}
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/videos", status_code=201)
+def add_video(course_id: str, week: int, body: VideoIn, user: User = Depends(current_user)) -> dict:
+    from . import video
+    course = _video_course(course_id, week, user)
+    vid = video.parse_youtube(body.url)
+    if not vid:
+        raise HTTPException(422, "Yalnız YouTube bağlantısı eklenebilir (youtube.com/watch?v=… ya da youtu.be/…).")
+    have = video.week_videos(course["id"], week)
+    if any(v["video_id"] == vid for v in have):
+        raise HTTPException(409, "Bu video bu haftada zaten var.")
+    if len(have) >= video.MAX_PER_WEEK:
+        raise HTTPException(409, f"Bir haftaya en çok {video.MAX_PER_WEEK} video eklenebilir.")
+    query, _ = _video_query(course, week)
+    cached = db.fetchone("select items from public.video_suggestions where course_id=%s and week=%s and query=%s",
+                         (course["id"], week, query))
+    hit = next((i for i in (cached or {}).get("items", []) if i["video_id"] == vid), None)
+    if hit:
+        row = video.add(course, week, hit, origin="oneri")
+    else:
+        meta = video.oembed(vid)
+        row = video.add(course, week, {"video_id": vid, "url": video.watch_url(vid), "thumbnail_url": video.thumb_url(vid),
+                                       "title": meta.get("title") or body.url, "channel": meta.get("channel", "")}, origin="hoca")
+    _log_decision(course["id"], user, f"{week}. haftaya video eklendi", row.get("title", ""))
+    return row
+
+
+@app.delete("/api/courses/{course_id}/weeks/{week}/videos/{video_id}", status_code=204)
+def delete_video(course_id: str, week: int, video_id: str, user: User = Depends(current_user)) -> None:
+    course = _video_course(course_id, week, user)
+    try:
+        uuid.UUID(video_id)
+    except ValueError:
+        raise HTTPException(404, "Video bulunamadı.")
+    row = db.fetchone("delete from public.week_videos where id=%s and course_id=%s and week=%s returning title",
+                      (video_id, course["id"], week))
+    if not row:
+        raise HTTPException(404, "Video bulunamadı.")
+    # Hoca videoyu kaldırdıysa sistem bu haftaya kendiliğinden yeni video eklemez.
+    db.execute("insert into public.video_optout(course_id, week) values (%s,%s) on conflict do nothing", (course["id"], week))
+    _log_decision(course["id"], user, f"{week}. haftadan video kaldırıldı", row["title"])
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/videos/apply", status_code=201)
+def apply_videos(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    course = _video_course(course_id, week, user)
+    if not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course["id"], week)):
+        raise HTTPException(409, "Bu hafta henüz üretilmedi; videolar ilk üretimde sunuma girer.")
+    with db.conn() as c:
+        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor')",
+                     (course["id"], week)).fetchone():
+            raise HTTPException(409, "Bu hafta için süren bir iş var; bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, week, payload) values (%s,%s,'video',%s,%s)
+               returning id::text, kind, status, step, week, created_at""",
+            (course["id"], user.id, week, Jsonb({"week": week})),
+        ).fetchone()
+        c.commit()
+    return job
 
 
 @app.get("/api/outputs/{output_id}/download")

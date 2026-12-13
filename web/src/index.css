@@ -329,3 +329,20 @@ html { scroll-behavior: smooth; }
 .feedback-row input { width: 8rem; }
 @media (max-width: 640px) { .fb-wrap { margin-left: 1rem; } }
 .src-table .muted.small { font-size: 0.8125rem; margin-top: 0.125rem; }
+
+/* Haftanın videoları */
+.wv { margin: 0.25rem 0 0 2.75rem; font-size: 0.875rem; }
+.wv-line { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; }
+.wv-line > span:first-child { max-width: 36rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv-panel { margin-top: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--line, #d9dee4); border-radius: 6px; display: grid; gap: 0.75rem; }
+.wv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.wv-list li { display: grid; grid-template-columns: 96px 1fr auto; gap: 0.75rem; align-items: center; }
+.wv-list img { display: block; border-radius: 4px; object-fit: cover; background: #e9edf2; }
+.wv-list div { display: grid; gap: 0.125rem; min-width: 0; }
+.wv-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wv-add { display: flex; gap: 0.5rem; }
+.wv-add input { flex: 1; min-width: 0; }
+.wv-apply { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .wv { margin-left: 0; } .wv-list li { grid-template-columns: 72px 1fr; } .wv-list li button { grid-column: 2; justify-self: start; } .wv-list img { width: 72px; height: 40px; } }
+.wv-thumb { display: block; width: 96px; height: 54px; border-radius: 4px; background: #e9edf2; overflow: hidden; }
+@media (max-width: 640px) { .wv-thumb { width: 72px; height: 40px; } }
