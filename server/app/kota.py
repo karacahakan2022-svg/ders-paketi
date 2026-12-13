@@ -174,4 +174,31 @@ def usage(user_id: str) -> dict:
         "included": INCLUDED, "prices": PRICES,
         "month": {"weeks": int(month.get("weeks") or 0), "exams": int(month.get("exams") or 0), "credits_spent": int(month.get("spent") or 0)},
         "ledger": [{**r, "reason_tr": REASON_TR.get(r["reason"], r["reason"])} for r in ledger],
+        "time": time_saved(user_id),
+    }
+
+
+# --- Pilot ölçümü: kazanılan süre ------------------------------------------------------
+# Hoca bildirmezse kullanılan tahmini elle hazırlama süresi (dakika); pilot verisiyle güncellenir
+ESTIMATE_MIN = {"hafta": 300, "sinav": 240}
+
+
+def time_saved(user_id: str | None = None) -> dict:
+    where = "where owner_id=%s" if user_id else ""
+    args = (user_id,) if user_id else ()
+    fb = db.fetchone(
+        f"""select count(*) as n, coalesce(sum(minutes_manual - minutes_review), 0) as saved,
+                   coalesce(sum(minutes_review), 0) as review, avg(quality)::float as quality
+            from public.time_feedback {where}""", args) or {}
+    drafts = db.fetchone(
+        f"""select (select count(*) from public.week_drafts {where}) as weeks,
+                   (select count(*) from public.exam_drafts {where}) as exams""", args * 2) or {}
+    est = int(drafts.get("weeks") or 0) * ESTIMATE_MIN["hafta"] + int(drafts.get("exams") or 0) * ESTIMATE_MIN["sinav"]
+    return {
+        "feedback_count": int(fb.get("n") or 0),
+        "reported_saved_min": int(fb.get("saved") or 0),
+        "review_min": int(fb.get("review") or 0),
+        "avg_quality": round(fb["quality"], 2) if fb.get("quality") else None,
+        "drafts": {"weeks": int(drafts.get("weeks") or 0), "exams": int(drafts.get("exams") or 0)},
+        "estimated_manual_min": est,
     }

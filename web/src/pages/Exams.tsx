@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import type { ExamDraft, ExamOutput, ExamRow, ExamsInfo } from '../lib/types'
 import { useCourse } from './CourseLayout'
 import { Stepper } from '../components/Stepper'
+import { TimeFeedback } from '../components/TimeFeedback'
 
 const NAME = { V: 'Vize', F: 'Final' } as const
 const QUESTIONS = [0, 8, 12, 16, 20, 24, 28, 32, 40]
@@ -128,6 +129,7 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
           <><p className="fine">Denetimin kalan notları; soruları kitapçıkta bir kez okuyun:</p><ul className="results">{d.findings.map((x, i) => <li key={i}>{x}</li>)}</ul></>
         ) : <p className="fine">İncelenmesi gereken soru kalmadı. Yine de kitapçığı sınavdan önce bir kez okuyun.</p>}
       </details>}
+      <TimeFeedback kind="sinav" draftId={d.id} guess={240} />
       {total === 0 && d.findings.length > 0 && <details className="review"><summary>{d.findings.length} denetim notu</summary><ul className="results">{d.findings.map((x, i) => <li key={i}>{x}</li>)}</ul></details>}
     </div>
   )

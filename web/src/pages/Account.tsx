@@ -92,6 +92,7 @@ function PlanUsage() {
         <div><dt>Aktif ders</dt><dd>{u.course_limit === null ? `${u.slots_used} (sınırsız)` : `${u.slots_used} / ${u.course_limit}`}</dd></div>
         <div><dt>Kredi</dt><dd>{u.credits}</dd></div>
         <div><dt>Bu ay</dt><dd>{u.month.weeks} hafta, {u.month.exams} sınav sürümü, {u.month.credits_spent} kredi harcandı</dd></div>
+        <div><dt>Kazanılan süre</dt><dd>{u.time.feedback_count ? `${Math.round(u.time.reported_saved_min / 6) / 10} saat (${u.time.feedback_count} bildirim)` : 'Henüz bildirim yok'}</dd></div>
       </dl>
       <p className="hint">
         Her derste her haftanın ilk sürümü ve bir yeniden hazırlaması, vize ve finalin de ilk sürümü ve bir yeniden hazırlaması plana dahildir.

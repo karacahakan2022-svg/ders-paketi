@@ -84,3 +84,23 @@ def test_outside_department(client):
     assert r.status_code == 409 and r.json()["detail"].startswith("BOLUM_DISI")
     r = client.post("/api/courses", headers=h(tok), json={"code": "BDS 200", "name_tr": "Başka Bölüm", "profile": prof, "outside_dept_ok": True})
     assert r.status_code == 201 and r.json()["outside_dept_confirmed"] is True
+
+
+def test_time_feedback(client):
+    from tests.test_hafta import _course as week_course
+    cid = week_course(client)
+    assert client.post(f"/api/courses/{cid}/weeks/3/produce", json={}, headers=h()).status_code == 201
+    _drain()
+    d = client.get(f"/api/courses/{cid}/weeks", headers=h()).json()[2]["draft"]
+    r = client.post("/api/feedback", headers=h(), json={"kind": "hafta", "draft_id": d["id"], "minutes_manual": 300, "minutes_review": 45, "quality": 4})
+    assert r.status_code == 201, r.text
+    # aynı sürüm için yeniden bildirim günceller
+    r = client.post("/api/feedback", headers=h(), json={"kind": "hafta", "draft_id": d["id"], "minutes_manual": 300, "minutes_review": 60, "quality": 4})
+    t = r.json()
+    assert t["feedback_count"] == 1 and t["reported_saved_min"] == 240
+    assert client.post("/api/feedback", headers=h("tok-b"), json={"kind": "hafta", "draft_id": d["id"], "minutes_manual": 1, "minutes_review": 0}).status_code == 404
+    u = client.get("/api/me/usage", headers=h()).json()
+    assert u["time"]["reported_saved_min"] == 240 and u["time"]["estimated_manual_min"] >= 300
+    rep = client.get("/api/admin/pilot", headers=h()).json()
+    assert rep["total"]["feedback_count"] >= 1
+    assert client.get("/api/admin/pilot", headers=h("tok-b")).status_code == 403

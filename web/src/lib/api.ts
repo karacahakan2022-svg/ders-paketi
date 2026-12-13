@@ -40,6 +40,8 @@ const json = (b: unknown) => JSON.stringify(b)
 export const api = {
   me: () => request<Me>('/api/me'),
   usage: () => request<Usage>('/api/me/usage'),
+  feedback: (b: { kind: 'hafta' | 'sinav'; draft_id: string; minutes_manual: number; minutes_review: number; quality: number | null; note: string }) =>
+    request<unknown>('/api/feedback', { method: 'POST', body: json(b) }),
   archiveCourse: (id: string) => request<Course>(`/api/courses/${id}/archive`, { method: 'POST' }),
   unarchiveCourse: (id: string) => request<Course>(`/api/courses/${id}/unarchive`, { method: 'POST' }),
   updateMe: (b: MeUpdate) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),

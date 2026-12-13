@@ -116,6 +116,7 @@ export type Usage = {
   prices: { hafta_ek_surum: number; sinav_ek_surum: number; buyuk_yukleme: number }
   month: { weeks: number; exams: number; credits_spent: number }
   ledger: { delta: number; reason: string; reason_tr: string; ref: string; created_at: string; code: string | null }[]
+  time: { feedback_count: number; reported_saved_min: number; review_min: number; avg_quality: number | null; drafts: { weeks: number; exams: number }; estimated_manual_min: number }
 }
 
 export type Source = {
