@@ -1,0 +1,80 @@
+export type Me = { id: string; email: string; full_name: string | null; title: string | null; is_admin: boolean }
+
+export type LearningOutcome = { tr: string; en: string }
+export type WeekPlan = { week: number; topic_tr: string; topic_en: string; note: string }
+export type AssessmentKind = 'vize' | 'final' | 'proje' | 'odev' | 'sunum' | 'quiz' | 'katilim' | 'diger'
+export type Assessment = { kind: AssessmentKind; label: string; date: string; weight: number; weeks: number[]; questions: number | null }
+export type Term = { tr: string; en: string; note: string }
+
+export type Profile = {
+  faculty_tr: string
+  faculty_en: string
+  dept_tr: string
+  dept_en: string
+  instructor: string
+  credits: number | null
+  ects: number | null
+  hours_theory: number | null
+  hours_practice: number | null
+  level: string
+  course_type: string
+  language_layout: 'TR' | 'EN' | 'TR-EN'
+  exam_language: 'tr' | 'en'
+  term_start: string
+  class_day: string
+  catalog_url: string
+  description_tr: string
+  description_en: string
+  objectives_tr: string
+  objectives_en: string
+  learning_outcomes: LearningOutcome[]
+  weeks: WeekPlan[]
+  assessments: Assessment[]
+  student_profile: string
+  glossary: Term[]
+  scope_label: string
+  textbook: string
+  references: string
+  style_notes: string
+}
+
+export type Course = {
+  id: string
+  code: string
+  name_tr: string
+  name_en: string
+  term: string
+  profile: Profile
+  missing: string[]
+  source_count?: number
+  created_at: string
+  updated_at: string
+}
+
+export type CourseInput = { code: string; name_tr: string; name_en: string; term: string; profile?: Profile }
+
+export type Source = {
+  id: string
+  filename: string
+  mime: string
+  size_bytes: number
+  page_count: number | null
+  weeks: number[]
+  kind: string
+  note: string
+  status: string
+  error: string | null
+  created_at: string
+}
+
+export type Decision = { id: number; at: string; instruction: string; summary: string; files: unknown[]; actor: string | null }
+
+export type Job = {
+  id: string
+  kind: string
+  status: 'kuyrukta' | 'calisiyor' | 'bitti' | 'hata'
+  step: string
+  result: Record<string, unknown>
+  error: string | null
+  created_at: string
+}

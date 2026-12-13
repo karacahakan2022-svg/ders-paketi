@@ -1,0 +1,21 @@
+# W03 arithmetic checks (karar 165, 05.11.2026: Nowlan-Heap arıza örüntüsü ve Şekil 3.2 çıktı; karar 129, 14.10.2026; karar 132 bütçe satırları, 19.10.2026; karar 149 yenileme, 01.11.2026: refit rezervi 3.1 ve 3.11'de, Örnek 3.1 slaydında değil; karar 150, 01.11.2026: APA tutarı 3.5 notundan çıktı, 2. haftanındır): (label, computed, written, tolerance, strings that must appear in EN or TR)
+CHECKS = [
+    ("Budget and refit: refit reserve, 3% of 10,000,000", 0.03 * 10000000, 300000, 0.5, ["300,000", "300.000"]),
+    ("Example 3.1 failure cost, repair 40,000 + refunded week 100,000", 40000 + 100000, 140000, 0.5, ["140,000", "140.000"]),
+    ("Example 3.1 expected loss at 30%, 0.30 x 140,000", 0.30 * 140000, 42000, 0.5, ["42,000", "42.000"]),
+    ("Example 3.1 expected loss exceeds the 30,000 overhaul (difference)", 42000 - 30000, 12000, 0.5, ["30,000", "30.000"]),
+    ("Example 3.1 threshold probability, 30,000 / 140,000 = 21%", 30000 / 140000 * 100, 21, 0.5, ["21 percent", "yüzde 21"]),
+    ("Example 3.1 net failure cost, repair 40,000 + net week 80,000 (W02 v2 Example 2.2)", 40000 + 80000, 120000, 0.5, ["120,000", "120.000"]),
+    ("Example 3.1 net threshold, 30,000 / 120,000 = 25%", 30000 / 120000 * 100, 25, 0.5, ["25 percent", "yüzde 25"]),
+    ("Life cycle: ten years of running cost at 10% equals the purchase price", 10 * 0.10 * 10000000, 10000000, 0.5, ["10,000,000", "10.000.000"]),
+    ("Life cycle: ten years of refit reserve at 3%", 10 * 0.03 * 10000000, 3000000, 0.5, ["3,000,000", "3.000.000"]),
+    ("Life cycle: ten years of insurance at 1% (inside running cost)", 10 * 0.01 * 10000000, 1000000, 0.5, ["1,000,000", "1.000.000"]),
+    ("Life cycle: total over ten years exceeds twice the purchase price (ratio; insurance is inside running cost, not added)", (10000000 + 10000000 + 3000000) / 10000000, 2.3, 0.05, ["twice the price", "iki katını"]),
+    ("Example 3.1 net refunded week, 100,000 x 0.8", 100000 * 0.8, 80000, 0.5, ["80,000", "80.000"]),
+    ("Budget: crew 40% of 1,000,000 running cost", 0.40 * 1000000, 400000, 0.5, ["400,000", "400.000"]),
+    ("Budget: insurance 1% of 10,000,000", 0.01 * 10000000, 100000, 0.5, ["100,000", "100.000"]),
+    ("Budget: other running costs, 1,000,000 - 400,000 - 100,000", 1000000 - 400000 - 100000, 500000, 0.5, ["500,000", "500.000"]),
+    ("Budget: annual spend incl. refit reserve, (1,000,000 + 300,000) / 10,000,000 = 13%", (1000000 + 300000) / 10000000 * 100, 13, 0.5, ["13 percent", "yüzde 13"]),
+    ("Budget: insurance 0.5-2% of 10,000,000, lower bound", 0.005 * 10000000, 50000, 0.5, ["50,000", "50.000"]),
+    ("Budget: insurance upper bound", 0.02 * 10000000, 200000, 0.5, ["200,000", "200.000"]),
+]

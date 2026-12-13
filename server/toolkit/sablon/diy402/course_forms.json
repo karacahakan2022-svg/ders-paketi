@@ -1,0 +1,250 @@
+{
+ "_note": "DİY 402 course file forms (karar 231). Sources: OİS information package, ders_id 1208 / program 0303001, English page read 16.11.2026 (objectives, outcomes, 14-week plan, assessment, workload, program outcomes and contribution levels); Fall 2026 calendar of the course (karar 155). Fields not given by a source are not in this file and stay blank on the forms. Karar 252 (24.11.2026): textbook, references, assessment (one group presentation, 20 percent), workload and the syllabus plan rewritten to the course as taught (sources used in the decks, dates after the midterm, readings per week).",
+ "code": "DİY 402",
+ "name_en": "Yachting and Marina Management",
+ "term": "Fall 2026-2027",
+ "semester_catalog": "7 (Fall)",
+ "semester_syllabus": "4 / Fall",
+ "credits": 3,
+ "ects": 5,
+ "hours": [
+  3,
+  0,
+  0
+ ],
+ "department": "Maritime Business Management",
+ "type": "Elective (departmental)",
+ "language": "English",
+ "prerequisites": "None",
+ "objectives": "The course aims to inform students about yacht and marina management, to demonstrate how the business functions work in these two fields, and to provide current information that enables students to compare the marine tourism of Türkiye with practices in other countries.",
+ "description_catalog": "Main concepts of yachting; organisation, marketing and customer relations in yacht companies; yacht maintenance and repair, crew and equipment supply, yacht agencies and brokers; legal practices in yacht management; yachting companies in Türkiye; types of marinas and their organisation; the history of Turkish marine tourism and marina management; customer relations in marinas; marina investment, procedures and reporting; income, expenses and services in marinas; bays, the Blue Flag and the environment.",
+ "description_syllabus": "The first half of the term covers the yacht: its definition and classes, yacht operating companies and the charter market, maintenance, spare parts, crew and intermediaries, the legal framework of yacht management, and the Turkish yacht sector and its competitors. The second half covers the marina: its definition, services and development in Türkiye, the marina customer and service quality, marina investment and economics, bays and environmental management, and the current trends of the sector. Each topic is taught with the rules in force, dated sector figures and a worked example.",
+ "outcomes": [
+  "Understand yacht management terms and yacht organisations.",
+  "Explain yachting activities and their development at national and international level and analyse the business functions in that area.",
+  "Understand the concept and categorisations of marinas and the functions of marinas.",
+  "Understand marinas and yacht management firms and their operations at national and international management level."
+ ],
+ "textbook": [
+  "Weekly lecture slides (Turkish-English, 10 lecture decks) and lecture notes of the course; midterm and final study guides.",
+  "Regulation on Maritime Tourism (Deniz Turizmi Yönetmeliği, Official Gazette 27298, 2009; as amended in 2021, 2022 and 2023) and the related legislation: Tourism Incentive Law No. 2634, Cabotage Law No. 815, Turkish International Ship Registry Law No. 4490, Bağlama Kütüğü Regulation (2014), Regulation on the Technical Requirements of Ships (2009).",
+  "Orams, M. (1999). Marine Tourism: Development, Impacts and Management. London: Routledge."
+ ],
+ "references_catalog": "Sector reports of the İMEAK Chamber of Shipping, the Competition Authority and BOAT International; the Regulation on Maritime Tourism and related legislation; international yacht codes and conventions; marina and yacht company publications; academic articles on marina management. The weekly lecture decks carry the full reference list of each topic.",
+ "references_syllabus": "Sector reports and data used in class: İMEAK Chamber of Shipping, Maritime Sector Report 2025 (2026); Competition Authority, Decision 25-40/966-559 of 23 October 2025; BOAT International, Global Order Book 2026; SuperYacht Times, The State of Yachting 2025; Ministry of Transport and Infrastructure statements (2025-2026); Setur Marinas, D-Marin and ACI annual reports and price lists; TYHA Gold Anchor, IMCI Blue Star and FEE Blue Flag criteria. International rules: Red Ensign Group Yacht Code (2024), Directive 2013/53/EU on recreational craft, STCW and MLC 2006, BIMCO SHIPMAN 2024, MYBA Charter Agreement, IACS unified requirements on surveys. Academic sources: İnak Özberk and Marangoz (2021, 2023); İnak Özberk and Karadağ (2023); Eriş (2007); Alparslan and Doğantan (2025); Telesca et al. (2015); Milazzo et al. (2004); ICOMIA and Ricardo (2023); PIANC Reports 149 and 178; IPCC AR6. The weekly decks carry the full reference list of each topic.",
+ "methods_catalog": "Lecture, class discussion and case analysis.",
+ "methods_syllabus": "Face-to-face lecture with Turkish-English slides (one hour per week after the midterm), worked examples, class discussion and student group presentations.",
+ "projects": "Group project (3-5 students): research on a topic of yacht or marina management chosen in week 2, presented in class between 3 November and 15 December; 20 percent of the grade.",
+ "computer": "Used for the preparation of the group presentations.",
+ "assessment_catalog": {
+  "Midterm Exams": [
+   1,
+   30
+  ],
+  "Presentation": [
+   1,
+   20
+  ],
+  "Final Exam": [
+   1,
+   50
+  ]
+ },
+ "assessment_syllabus": {
+  "Midterm": [
+   1,
+   30
+  ],
+  "Presentation": [
+   1,
+   20
+  ],
+  "Final Exam": [
+   1,
+   50
+  ]
+ },
+ "workload_catalog": {
+  "Lecture": [
+   14,
+   3
+  ],
+  "Midterm": [
+   1,
+   20
+  ],
+  "Presentation": [
+   1,
+   22
+  ],
+  "Final Exam": [
+   1,
+   32
+  ]
+ },
+ "workload_syllabus": {
+  "Lecture": [
+   14,
+   3
+  ],
+  "Midterm": [
+   1,
+   20
+  ],
+  "Presentation": [
+   1,
+   22
+  ],
+  "Final Exam": [
+   1,
+   32
+  ]
+ },
+ "workload_total": 116,
+ "plan_catalog": [
+  [
+   "Introduction and main concepts",
+   "1"
+  ],
+  [
+   "Organisation, marketing and customer relations in yacht companies",
+   "2"
+  ],
+  [
+   "Yacht maintenance and repair, crew and equipment supply, yacht agencies and brokers",
+   "2"
+  ],
+  [
+   "Legal practices in yacht management",
+   "1"
+  ],
+  [
+   "Discussion: yachting companies in Türkiye, problems and solutions",
+   "4"
+  ],
+  [
+   "Discussion and case study: examples of yacht management companies",
+   "4"
+  ],
+  [
+   "Types of marinas and the organisations within them",
+   "3"
+  ],
+  [
+   "History of Turkish marine tourism and marinas; marina management",
+   "3"
+  ],
+  [
+   "Customer relations in marinas; corporate affairs",
+   "3"
+  ],
+  [
+   "Investment in marinas, general procedures, document management and reporting",
+   "3"
+  ],
+  [
+   "Income and expenses in marinas; services delivered in marinas",
+   "3"
+  ],
+  [
+   "Discussion: marinas in Türkiye, problems and solutions",
+   "4"
+  ],
+  [
+   "Discussion and case study: examples of marina management companies",
+   "4"
+  ],
+  [
+   "Bays and marinas, the Blue Flag and the environment",
+   "4"
+  ]
+ ],
+ "plan_syllabus": [
+  [
+   "22.09.2026  Introduction to the course: scope, assessment and the group project",
+   "1"
+  ],
+  [
+   "29.09.2026  The yacht: definition, classes and marine tourism (Week 1 deck; Regulation on Maritime Tourism art. 4; Orams 1999, ch. 1)",
+   "1"
+  ],
+  [
+   "06.10.2026  Yacht operating companies and the charter market (Week 2 deck; MYBA charter terms; SuperYacht Times 2025)",
+   "2"
+  ],
+  [
+   "13.10.2026  Maintenance, spare parts, crew and intermediaries (Week 3 deck; IACS UR Z20; BIMCO SHIPMAN 2024; STCW)",
+   "2"
+  ],
+  [
+   "20.10.2026  The legal framework of yacht management (Week 4 deck; Laws No. 815, 4490, 2634; Regulation art. 23, 29, 42/A)",
+   "1"
+  ],
+  [
+   "27.10.2026  The Turkish yacht sector and its competitors (Week 5 deck; Chamber of Shipping report 2025; Competition Authority 2025)",
+   "4"
+  ],
+  [
+   "03.11.2026  Group project presentations",
+   "1, 2, 4"
+  ],
+  [
+   "10.11.2026  Midterm examination (the five lecture topics of 29.09-27.10)",
+   "1, 2, 4"
+  ],
+  [
+   "17.11.2026  Review of the midterm (the ten most-missed questions). Project presentations",
+   "1, 2, 4"
+  ],
+  [
+   "24.11.2026  The marina: definition, services and development in Türkiye; the marina customer and service quality (Week 6-7 decks; Regulation art. 5-10; Law No. 2634; TYHA Gold Anchor; Muğla customer survey 2023)",
+   "3"
+  ],
+  [
+   "01.12.2026  Marina investment and economics (Week 8 deck; Coastal Law No. 3621; allocation regulation 2006; ACI annual report 2025). Project presentations",
+   "3"
+  ],
+  [
+   "08.12.2026  Bays and environmental management (Week 9 deck; MARPOL Annexes IV-V; Blue Flag criteria; DERİA). Project presentations",
+   "4"
+  ],
+  [
+   "15.12.2026  Trends, digitalisation, climate and the outlook for Türkiye (Week 10 deck; Global Order Book 2026; ICOMIA 2023; IPCC AR6). Review for the final examination. Project presentations",
+   "4"
+  ],
+  [
+   "22.12.2026  Final examination (all ten lecture topics; 10 questions from weeks 1-5, 10 from weeks 6-10)",
+   "1, 2, 3, 4"
+  ]
+ ],
+ "po": [
+  "Having the ability to apply business, economics, law, logistics, transportation and maritime knowledge to maritime business management problems.",
+  "To be able to interpret and analyze the data related to maritime management and management, to be able to define the problems and to have the ability to bring up solution proposals.",
+  "Having the ability to identify, research and solve maritime business management problems.",
+  "Having the ability to communicate effectively and verbally.",
+  "To have planning, implementation and control skills in line with business functions and objectives in maritime businesses.",
+  "To have the ability to apply the information required by the legal, social and environmental aspects of all transportation operations connected with the business and maritime transport.",
+  "Within the scope of international, national and social maritime businesses, customers, users, stakeholders; having the ability to implement maritime business solutions taking into account the priorities of efficiency, quality, safety, security and environment.",
+  "Ability to collect data on maritime transport and to develop strategies and plans.",
+  "Having the ability to use and develop contemporary business management techniques.",
+  "Obtaining creativity, interrogation, self-confidence, entrepreneurship and leadership qualities.",
+  "Having a universal, social, international, national and individual vision.",
+  "To have the ability to conduct multidisciplinary team work.",
+  "To have quality values."
+ ],
+ "po_levels": [
+  3,
+  2,
+  2,
+  2,
+  1,
+  1,
+  1,
+  0,
+  0,
+  2,
+  3,
+  2,
+  0
+ ]
+}

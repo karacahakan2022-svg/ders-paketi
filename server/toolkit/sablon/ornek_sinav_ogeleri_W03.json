@@ -1,0 +1,76 @@
+{
+ "week": "03",
+ "V": [
+  {
+   "basis_en": "W03/4",
+   "basis_tr": "W03/4",
+   "oc": "ÖÇ2",
+   "key_terms_en": "preventive maintenance; predictive maintenance; corrective maintenance",
+   "stem_en": "On the 35-metre motor yacht a part that wears with running hours is renewed on the builder's hour schedule, the main engine is monitored by oil analysis and vibration measurement, and a cabin light is replaced when it fails. Which maintenance methods are these, in order?",
+   "options_en": [
+    "Preventive, predictive, corrective.",
+    "Predictive, preventive, corrective.",
+    "Corrective, predictive, preventive.",
+    "Preventive, corrective, predictive."
+   ],
+   "key_terms_tr": "önleyici bakım; kestirimci bakım; düzeltici bakım",
+   "stem_tr": "35 metrelik motoryatta çalışma saatiyle aşınan bir parça üreticinin saat çizelgesine göre yenilenmekte, ana makine yağ analizi ve titreşim ölçümüyle izlenmekte, kabin lambası bozulunca değiştirilmektedir. Bu üç uygulama sırasıyla hangi bakım yöntemleridir?",
+   "options_tr": [
+    "Önleyici, kestirimci, düzeltici.",
+    "Kestirimci, önleyici, düzeltici.",
+    "Düzeltici, kestirimci, önleyici.",
+    "Önleyici, düzeltici, kestirimci."
+   ],
+   "why_en": "Replacement on the builder's schedule is preventive, measurement-based intervention is predictive and repair after failure is corrective; the three are used together on the same yacht.",
+   "why_tr": "Üreticinin çizelgesine göre değişim önleyici, ölçüme dayalı müdahale kestirimci, arızadan sonra onarım düzeltici bakımdır; üçü aynı yatta birlikte kullanılır."
+  },
+  {
+   "basis_en": "W03/6",
+   "basis_tr": "W03/6",
+   "oc": "ÖÇ2",
+   "key_terms_en": "seaworthiness certificate; five years; three months",
+   "stem_en": "The seaworthiness certificate of a Turkish-flagged commercial yacht registered in the MGS is valid for five years. What happens if the annual survey is not done between three months before and three months after the anniversary date?",
+   "options_en": [
+    "The certificate lapses and the yacht cannot sail commercially.",
+    "The certificate stays valid until the renewal survey in the fifth year.",
+    "The certificate stays valid; only the insurance premium rises.",
+    "The certificate is extended by three months and the yacht keeps sailing."
+   ],
+   "key_terms_tr": "denize elverişlilik belgesi; beş yıl; üç ay",
+   "stem_tr": "Türk bayrağında, MGS kayıtlı ticari bir yatın denize elverişlilik belgesi beş yıl geçerlidir. Yıllık sörvey yıl dönümünün üç ay öncesi ile üç ay sonrası arasında yapılmazsa ne olmaktadır?",
+   "options_tr": [
+    "Belge geçersiz olmakta ve yat ticari sefere çıkamamaktadır.",
+    "Belge beşinci yıldaki yenileme sörveyine kadar geçerli kalmaktadır.",
+    "Belge geçerli kalmakta, yalnız sigorta primi yükselmektedir.",
+    "Belge üç ay uzatılmakta ve yat sefere devam etmektedir."
+   ],
+   "why_en": "The five-year certificate depends on the annual survey; outside the three-month window it lapses and the yacht cannot sail commercially; a delayed survey can cancel the first sold charter week.",
+   "why_tr": "Beş yıllık belge yıllık sörveye bağlıdır; üç aylık pencerenin dışında belge geçersiz olur ve yat ticari sefere çıkamaz; geciken sörvey satılmış ilk charter haftasını iptal ettirebilir."
+  }
+ ],
+ "F": [
+  {
+   "basis_en": "W03/10",
+   "basis_tr": "W03/10",
+   "oc": "ÖÇ2",
+   "key_terms_en": "MLC 2006; 77 hours; Malta",
+   "stem_en": "Two charter yachts lie in the same bay, one under the Maltese flag and one under the Turkish flag. Which statement about the MLC 2006 rest rule is correct?",
+   "options_en": [
+    "The Maltese yacht is bound by the rule of 10 hours in 24 and 77 hours in 7 days; the Turkish yacht is not, because Türkiye's ratification is not completed.",
+    "Both yachts are bound, because MLC 2006 binds every commercial yacht regardless of flag.",
+    "Neither yacht is bound, because the convention binds only cargo ships.",
+    "The Turkish yacht is bound, because the Maritime Labour Law adopts the rule."
+   ],
+   "key_terms_tr": "MLC 2006; 77 saat; Malta",
+   "stem_tr": "Aynı koyda biri Malta, biri Türk bayraklı iki charter yatı vardır. MLC 2006'nın dinlenme kuralıyla ilgili hangi ifade doğrudur?",
+   "options_tr": [
+    "Malta bayraklı yat 24 saatte 10, 7 günde 77 saat kuralına bağlıdır; Türk bayraklı yat bağlı değildir, çünkü Türkiye'nin onayı tamamlanmamıştır.",
+    "İki yat da bağlıdır, çünkü MLC 2006 bayrağa bakmaksızın bütün ticari yatları bağlar.",
+    "İki yat da bağlı değildir, çünkü sözleşme yalnız yük gemilerini bağlar.",
+    "Türk bayraklı yat bağlıdır, çünkü Deniz İş Kanunu kuralı benimsemiştir."
+   ],
+   "why_en": "A yacht is bound only if its flag state is a party; Malta is a party and Türkiye's ratification was not completed in 2025.",
+   "why_tr": "Yat kurala ancak bayrak devleti sözleşmeye taraf ise bağlıdır; Malta taraftır, Türkiye'nin onayı 2025'te tamamlanmamıştır."
+  }
+ ]
+}

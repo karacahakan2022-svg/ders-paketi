@@ -1,0 +1,58 @@
+import { supabase } from './supabase'
+import type { Course, CourseInput, Decision, Job, Me, Source } from './types'
+
+const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  const headers = new Headers(init.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, { ...init, headers })
+  } catch {
+    throw new ApiError(0, 'Sunucuya ulaşılamadı. Bağlantınızı denetleyip yeniden deneyin; sunucu uykudan uyanıyorsa bu bir dakika sürebilir.')
+  }
+  if (res.status === 204) return undefined as T
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const detail = typeof body.detail === 'string' ? body.detail : 'İstek tamamlanamadı.'
+    if (Array.isArray(body.detail)) {
+      throw new ApiError(res.status, 'Formda geçersiz bir değer var: ' + body.detail.map((d: { loc?: unknown[] }) => (d.loc ?? []).slice(-1).join('')).join(', '))
+    }
+    throw new ApiError(res.status, detail)
+  }
+  return body as T
+}
+
+const json = (b: unknown) => JSON.stringify(b)
+
+export const api = {
+  me: () => request<Me>('/api/me'),
+  updateMe: (b: { full_name: string; title: string }) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),
+  courses: () => request<Course[]>('/api/courses'),
+  course: (id: string) => request<Course>(`/api/courses/${id}`),
+  createCourse: (b: CourseInput) => request<Course>('/api/courses', { method: 'POST', body: json(b) }),
+  updateCourse: (id: string, b: CourseInput) => request<Course>(`/api/courses/${id}`, { method: 'PUT', body: json(b) }),
+  deleteCourse: (id: string) => request<void>(`/api/courses/${id}`, { method: 'DELETE' }),
+  sources: (id: string) => request<Source[]>(`/api/courses/${id}/sources`),
+  uploadSource: (id: string, fd: FormData) => request<Source>(`/api/courses/${id}/sources`, { method: 'POST', body: fd }),
+  patchSource: (sid: string, b: { weeks?: string; kind?: string; note?: string }) =>
+    request<Source>(`/api/sources/${sid}`, { method: 'PATCH', body: json(b) }),
+  deleteSource: (sid: string) => request<void>(`/api/sources/${sid}`, { method: 'DELETE' }),
+  downloadSource: (sid: string) => request<{ url: string }>(`/api/sources/${sid}/download`),
+  decisions: (id: string) => request<Decision[]>(`/api/courses/${id}/decisions`),
+  jobs: (id: string) => request<Job[]>(`/api/courses/${id}/jobs`),
+  job: (jid: string) => request<Job>(`/api/jobs/${jid}`),
+  testJob: (id: string) => request<Job>(`/api/courses/${id}/jobs/deneme`, { method: 'POST' }),
+}

@@ -1,0 +1,45 @@
+# Render Blueprint: Dashboard > New > Blueprint ile bu depo seçilir.
+# "sync: false" olan değerleri Render kurulum sırasında sorar; anahtarlar buraya yazılmaz.
+services:
+  - type: web
+    name: ders-paketi-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: STORAGE_BUCKET
+        value: ders-paketi
+  - type: worker
+    name: ders-paketi-isci
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./
+    dockerCommand: python -m app.worker
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: ders-paketi
