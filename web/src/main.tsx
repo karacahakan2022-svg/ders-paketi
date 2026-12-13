@@ -18,6 +18,7 @@ import { Sources } from './pages/Sources'
 import { Weeks } from './pages/Weeks'
 import { PublicWeek } from './pages/PublicWeek'
 import { api } from './lib/api'
+import { InstallApp, registerServiceWorker } from './components/InstallApp'
 
 // Davet bağlantısı (?davet=KOD): kod girişten sonra hesaba bağlanmak üzere saklanır.
 const invite = new URLSearchParams(window.location.search).get('davet')
@@ -60,6 +61,7 @@ function Signed({ email }: { email: string }) {
       <header className="topbar">
         <Link to="/" className="brand">Ders Paketi</Link>
         <nav>
+          <InstallApp />
           <Link to="/">Derslerim</Link>
           <Link to="/hesap" className="who">{me?.institution?.name ? `${me.institution.name}` : email}</Link>
           <button className="quiet" onClick={() => supabase.auth.signOut()}>Çıkış</button>
@@ -99,6 +101,8 @@ const router = createBrowserRouter([
     ],
   },
 ])
+
+registerServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
