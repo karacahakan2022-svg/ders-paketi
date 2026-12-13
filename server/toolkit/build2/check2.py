@@ -6,7 +6,10 @@ sys.path.insert(0, os.path.dirname(__file__))
 from parse2 import parse
 from course_cfg import CFG
 
-tr = parse(sys.argv[1]); en = parse(sys.argv[2])
+# Ders Paketi (2026-12-13): tek dilli hafta için ikinci dosya yerine "-" verilir; eşlik denetimleri atlanır.
+MONO = len(sys.argv) < 3 or sys.argv[2] == "-"
+tr = parse(sys.argv[1]); en = tr if MONO else parse(sys.argv[2])
+MONO_LANG = tr["meta"].get("lang", "tr")
 findings = 0
 def warn(msg):
     global findings; findings += 1; print("CHECK", msg)
@@ -48,6 +51,8 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
     if (sa is None) != (sb is None): warn(f"slide {i} scope present in one language only")
     if (sa or sb) and str(tr["meta"].get("week", "")).zfill(2) in CFG.get("no_scope_weeks", []):
         warn(f"slide {i} scope tag in a week that carries none (no_scope_weeks, karar 238)")
+    elif sa and MONO:
+        pass   # tek dilli hafta: kapsam sözlüğü DİY 402'ye özgüdür, eşlik denetimi yok
     elif sa:
         pa, ba, qa = scope_parts(sa); pb, bb, qb = scope_parts(sb)
         if len(pa) != 3 or len(pb) != 3: warn(f"slide {i} scope must have three parts: '{sa}' / '{sb}'")
@@ -73,11 +78,13 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
     if a["table"] and b["table"] and (len(a["table"]["rows"]) != len(b["table"]["rows"]) or len(a["table"]["columns"]) != len(b["table"]["columns"])):
         warn(f"slide {i} table shape differs")
     if a["type"] in ("refs", "title"): continue
-    na = nums(" ".join(a["visible"]), "tr"); nb = nums(" ".join(b["visible"]), "en")
-    if na != nb: warn(f"slide {i} ({a['title']}) numbers TR-only {sorted(na-nb)} EN-only {sorted(nb-na)}")
-    nna = nums(a["notes"], "tr"); nnb = nums(b["notes"], "en")
-    if nna != nnb: warn(f"slide {i} notes numbers TR-only {sorted(nna-nnb)} EN-only {sorted(nnb-nna)}")
-    for s, lang, bad in ((a, "tr", BAD_TR), (b, "en", BAD_EN)):
+    if not MONO:
+        na = nums(" ".join(a["visible"]), "tr"); nb = nums(" ".join(b["visible"]), "en")
+        if na != nb: warn(f"slide {i} ({a['title']}) numbers TR-only {sorted(na-nb)} EN-only {sorted(nb-na)}")
+        nna = nums(a["notes"], "tr"); nnb = nums(b["notes"], "en")
+        if nna != nnb: warn(f"slide {i} notes numbers TR-only {sorted(nna-nnb)} EN-only {sorted(nnb-nna)}")
+    pairs = ((a, MONO_LANG, BAD_TR if MONO_LANG == "tr" else BAD_EN),) if MONO else ((a, "tr", BAD_TR), (b, "en", BAD_EN))
+    for s, lang, bad in pairs:
         vis = " ".join(s["visible"])
         low = " " + vis.lower() + " "
         def hit(pat, text):

@@ -386,7 +386,11 @@ def slide_refs(prs, s, page_no, lang):
     return slide
 
 def build(tr_json, en_json, out):
-    tr = json.load(open(tr_json, encoding="utf-8")); en = json.load(open(en_json, encoding="utf-8"))
+    # Ders Paketi (2026-12-13): tek dilli sunum için EN.json yerine "-" verilir; sayfalar dosyanın kendi dilindedir.
+    tr = json.load(open(tr_json, encoding="utf-8"))
+    mono = en_json == "-"
+    en = tr if mono else json.load(open(en_json, encoding="utf-8"))
+    langs = (tr["meta"].get("lang", "tr"),) if mono else ("tr", "en")
     assert len(tr["slides"]) == len(en["slides"]), (len(tr["slides"]), len(en["slides"]))
     prs = Presentation()
     prs.slide_width = Inches(W); prs.slide_height = Inches(H)
@@ -395,7 +399,7 @@ def build(tr_json, en_json, out):
     for st, se in zip(tr["slides"], en["slides"]):
         if st["type"] == "refs": continue  # karar 154: kaynakça sayfaları kaynak dosyada kalır, sunuma basılmaz
         use_color(color_of(st["fields"], wk2))   # v10: TR ve EN sayfası aynı rengi alır (dersin rengi ya da ortak konu kırmızısı)
-        for s, lang in ((st, "tr"), (se, "en")):
+        for s, lang in zip((st, se), langs):
             t = s["type"]
             if t == "title": slide_title(prs, s, tr["meta"], page, lang)
             elif t == "intro": slide_intro(prs, s, page, lang)
@@ -405,7 +409,8 @@ def build(tr_json, en_json, out):
     cp = prs.core_properties
     cp.author = CFG["instructor"]; cp.last_modified_by = CFG["instructor"]
     wk = tr["meta"].get("week", "")
-    cp.title = tr["meta"].get("core_title") or f"{CFG['code']} Hafta {wk} / Week {wk} (TR-EN): {tr['meta'].get('title','')}"
+    tag = "/".join(l.upper() for l in langs) if mono else "TR-EN"
+    cp.title = tr["meta"].get("core_title") or f"{CFG['code']} Hafta {wk} / Week {wk} ({tag}): {tr['meta'].get('title','')}"
     cp.subject = CFG["course_tr"]; cp.comments = ""; cp.keywords = ""; cp.category = ""
     cp.revision = 1
     now = datetime.now(timezone.utc).replace(microsecond=0)

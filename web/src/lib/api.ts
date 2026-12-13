@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, CourseInput, Decision, EffectiveFormat, InstitutionItem, Job, Me, MeUpdate, Source, Unit } from './types'
+import type { Asset, Course, CourseInput, Decision, EffectiveFormat, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -61,5 +61,9 @@ export const api = {
   decisions: (id: string) => request<Decision[]>(`/api/courses/${id}/decisions`),
   jobs: (id: string) => request<Job[]>(`/api/courses/${id}/jobs`),
   job: (jid: string) => request<Job>(`/api/jobs/${jid}`),
+  weeks: (id: string) => request<WeekRow[]>(`/api/courses/${id}/weeks`),
+  weekDrafts: (id: string, w: number) => request<WeekDraft[]>(`/api/courses/${id}/weeks/${w}/drafts`),
+  produceWeek: (id: string, w: number, b: ProduceInput) => request<WeekJob>(`/api/courses/${id}/weeks/${w}/produce`, { method: 'POST', body: json(b) }),
+  downloadOutput: (oid: string) => request<{ url: string; filename: string }>(`/api/outputs/${oid}/download`),
   testJob: (id: string) => request<Job>(`/api/courses/${id}/jobs/deneme`, { method: 'POST' }),
 }

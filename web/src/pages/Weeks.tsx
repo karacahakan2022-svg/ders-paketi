@@ -1,0 +1,189 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../lib/api'
+import { LABEL, LANGS, SETTINGS, SLIDES } from '../lib/settings'
+import type { OutputFile, Settings, WeekDraft, WeekRow } from '../lib/types'
+import { useCourse } from './CourseLayout'
+
+const DOC: Record<string, string> = { sunum: 'Sunum', anlatim_notu: 'Anlatım notu' }
+const fmtDate = (s: string) => new Date(s).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+const active = (r: WeekRow) => r.job && (r.job.status === 'kuyrukta' || r.job.status === 'calisiyor')
+
+export function Weeks() {
+  const { course } = useCourse()
+  const [rows, setRows] = useState<WeekRow[] | null>(null)
+  const [error, setError] = useState('')
+  const [open, setOpen] = useState<number | null>(null)
+
+  const load = useCallback(() => api.weeks(course.id).then(setRows).catch((e) => setError(e.message)), [course.id])
+  useEffect(() => { load() }, [load])
+  const running = rows?.some(active) ?? false
+  useEffect(() => {
+    if (!running) return
+    const t = window.setInterval(load, 4000)
+    return () => window.clearInterval(t)
+  }, [running, load])
+
+  return (
+    <div className="weeks-page">
+      <p className="hint">
+        Her hafta için sunum ve anlatım notu ders profilinizden, o haftaya bağladığınız kaynaklardan ve üretim ayarlarından yazılır.
+        Bir haftanın hazırlanması birkaç dakika sürer; bu sayfadan ayrılabilirsiniz.
+      </p>
+      {course.missing.length > 0 && (
+        <p className="missing">
+          Üretime başlamak için ders profilinde şu alanlar gerekli: {course.missing.join(', ')}. <Link to="../profil">Ders profiline git</Link>
+        </p>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!rows && !error && <p className="muted">Haftalar yükleniyor…</p>}
+      {rows && (
+        <ol className="week-list">
+          {rows.map((r) => (
+            <WeekItem key={r.week} courseId={course.id} r={r} open={open === r.week} onToggle={() => setOpen(open === r.week ? null : r.week)}
+              disabled={course.missing.length > 0} defaults={course.settings} onStarted={() => { setOpen(null); load() }} />
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }: {
+  courseId: string; r: WeekRow; open: boolean; onToggle: () => void; disabled: boolean; defaults?: Settings; onStarted: () => void
+}) {
+  const busy = active(r)
+  const d = r.draft
+  const failed = r.job?.status === 'hata' && (!d || new Date(r.job.created_at) > new Date(d.created_at))
+  return (
+    <li className={busy ? 'week-item busy' : 'week-item'}>
+      <div className="week-line">
+        <span className="wk">{r.week}</span>
+        <div className="wk-topic">
+          {r.topic_tr ? <strong>{r.topic_tr}</strong> : <span className="muted">Konu girilmedi; ders profilinden ve kaynaklardan seçilir</span>}
+          {r.note && <span className="fine">{r.note}</span>}
+          <span className="wk-state">
+            {busy && <span className="running" role="status">{r.job!.status === 'kuyrukta' ? 'Sırada' : `Hazırlanıyor: ${r.job!.step || 'başladı'}`}</span>}
+            {!busy && failed && <span className="error">Hazırlanamadı: {r.job!.error}</span>}
+            {!busy && !failed && d && <span className="ok">Sürüm {d.version} hazır, {fmtDate(d.created_at)} · {LABEL[d.language_layout]} · {d.settings.slides_per_week} slayt</span>}
+            {!busy && !failed && !d && <span className="muted">Henüz hazırlanmadı</span>}
+          </span>
+        </div>
+        <div className="wk-actions">
+          {d && !busy && <Downloads files={d.outputs} />}
+          <button className={d || open ? 'quiet' : 'primary'} disabled={disabled || !!busy} onClick={onToggle} aria-expanded={open}>
+            {open ? 'Vazgeç' : d ? 'Yeniden hazırla' : 'Hazırla'}
+          </button>
+        </div>
+      </div>
+      {d && !busy && (d.to_verify.length > 0 || d.findings.length > 0) && <Review d={d} />}
+      {open && <ProducePanel courseId={courseId} week={r.week} defaults={defaults} last={d} onStarted={onStarted} />}
+    </li>
+  )
+}
+
+function Downloads({ files }: { files: OutputFile[] }) {
+  const [err, setErr] = useState('')
+  async function get(f: OutputFile) {
+    try {
+      const { url } = await api.downloadOutput(f.id)
+      window.location.assign(url)
+    } catch (e) { setErr((e as Error).message) }
+  }
+  const groups = ['sunum', 'anlatim_notu'].map((doc) => ({ doc, items: files.filter((f) => f.doc === doc) })).filter((g) => g.items.length)
+  return (
+    <div className="dl">
+      {groups.map((g) => (
+        <span key={g.doc} className="dl-group">
+          <span className="dl-label">{DOC[g.doc]}</span>
+          {g.items.map((f) => (
+            <button key={f.id} className="dl-btn" onClick={() => get(f)} title={f.filename}>{f.fmt.toUpperCase()}</button>
+          ))}
+        </span>
+      ))}
+      {err && <span className="error">{err}</span>}
+    </div>
+  )
+}
+
+function Review({ d }: { d: WeekDraft }) {
+  return (
+    <details className="review">
+      <summary>
+        {d.to_verify.length > 0 && `${d.to_verify.length} olgu kaynağından doğrulanmalı`}
+        {d.to_verify.length > 0 && d.findings.length > 0 && ', '}
+        {d.findings.length > 0 && `${d.findings.length} denetim notu`}
+      </summary>
+      {d.to_verify.length > 0 && (
+        <>
+          <p className="fine">Model bu olguları yüklediğiniz kaynaklarda bulamadı. Sunuma girmediler; isterseniz kaynağını ekleyip yeniden hazırlayın.</p>
+          <ul className="results">{d.to_verify.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </>
+      )}
+      {d.findings.length > 0 && (
+        <>
+          <p className="fine">Otomatik denetimin iki düzeltme turundan sonra kalan notları:</p>
+          <ul className="results">{d.findings.map((x, i) => <li key={i}>{x}</li>)}</ul>
+        </>
+      )}
+    </details>
+  )
+}
+
+type Choice = Record<string, string>
+
+function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId: string; week: number; defaults?: Settings; last: WeekDraft | null; onStarted: () => void }) {
+  const [choice, setChoice] = useState<Choice>({})
+  const [instruction, setInstruction] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const set = (k: string, v: string) => setChoice((c) => ({ ...c, [k]: v }))
+  const def = (k: keyof Settings) => (defaults ? LABEL[String(defaults[k])] ?? String(defaults[k]) : '')
+
+  async function start() {
+    setBusy(true); setErr('')
+    try {
+      const settings = Object.fromEntries(Object.entries(choice).filter(([, v]) => v && v !== 'oto'))
+      await api.produceWeek(courseId, week, { settings, instruction })
+      onStarted()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="produce">
+      <p className="fine">
+        Değiştirmediğiniz ayar ders profilindeki varsayılanla gelir. Bu seçimler yalnız bu haftanın {last ? 'yeni sürümü' : 'ilk sürümü'} için geçerlidir.
+      </p>
+      <div className="produce-grid">
+        {SETTINGS.map((g) => (
+          <label key={g.key}>{g.legend}
+            <select value={choice[g.key] ?? 'oto'} onChange={(e) => set(g.key, e.target.value)}>
+              <option value="oto">Ders ayarı ({def(g.key)})</option>
+              {g.options.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+            </select>
+          </label>
+        ))}
+        <label>Dil
+          <select value={choice.language_layout ?? 'oto'} onChange={(e) => set('language_layout', e.target.value)}>
+            <option value="oto">Ders ayarı ({def('language_layout')})</option>
+            {LANGS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
+          </select>
+        </label>
+        <label>Slayt sayısı
+          <select value={choice.slides_per_week ?? 'oto'} onChange={(e) => set('slides_per_week', e.target.value)}>
+            <option value="oto">Ders ayarı ({defaults?.slides_per_week ?? ''})</option>
+            {SLIDES.filter((n) => n !== 'oto').map((n) => <option key={n} value={String(n)}>{n}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="produce-note">Bu hafta için notunuz (isteğe bağlı)
+        <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={2000}
+          placeholder="Örnek: Çözümlü örnekte Türkiye'den bir KOBİ kullanılsın; 2025 verileri öne çıksın." />
+      </label>
+      <div className="actions">
+        <button className="primary" disabled={busy} onClick={start}>{busy ? 'Sıraya alınıyor…' : `${week}. haftayı hazırla`}</button>
+        {err && <span className="error" role="alert">{err}</span>}
+      </div>
+    </div>
+  )
+}

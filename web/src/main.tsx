@@ -12,6 +12,7 @@ import { Decisions } from './pages/Decisions'
 import { Login, SetPassword } from './pages/Login'
 import { ProfileForm } from './pages/ProfileForm'
 import { Sources } from './pages/Sources'
+import { Weeks } from './pages/Weeks'
 
 function Shell() {
   const { session, ready, mustSetPassword, passwordSet } = useSession()
@@ -69,7 +70,7 @@ const router = createBrowserRouter([
           { index: true, element: <Navigate to="profil" replace /> },
           { path: 'profil', element: <ProfileForm /> },
           { path: 'kaynaklar', element: <Sources /> },
-          { path: 'haftalar', element: <Upcoming title="Haftalar" phase="2">Her haftanın TR-EN sunumu ve anlatım notu burada üretilir, önizlenir ve hazır komutlarla düzeltilir.</Upcoming> },
+          { path: 'haftalar', element: <Weeks /> },
           { path: 'sinavlar', element: <Upcoming title="Sınavlar" phase="3">Vize ve final soruları, A/B kitapçık, cevap anahtarı ve kör çözüm testi burada hazırlanır.</Upcoming> },
           { path: 'syllabus', element: <Upcoming title="Syllabus" phase="4">Syllabus, seçtiğiniz biçimde (üniversitenizin formu ya da genel Bologna biçimi) ders profilinden ve akademik takvimden üretilir.</Upcoming> },
           { path: 'gunluk', element: <Decisions /> },

@@ -36,7 +36,11 @@ def add_page_number(section):
     set_font(run, 9, color=GRAY)
 
 def build(tr_json, en_json, out):
-    tr = json.load(open(tr_json, encoding="utf-8")); en = json.load(open(en_json, encoding="utf-8"))
+    # Ders Paketi (2026-12-13): tek dilli not için EN.json yerine "-" verilir.
+    tr = json.load(open(tr_json, encoding="utf-8"))
+    mono = en_json == "-"
+    en = tr if mono else json.load(open(en_json, encoding="utf-8"))
+    langs = (tr["meta"].get("lang", "tr"),) if mono else ("tr", "en")
     doc = Document()
     sec = doc.sections[0]
     sec.page_height = Cm(29.7); sec.page_width = Cm(21.0)
@@ -46,15 +50,21 @@ def build(tr_json, en_json, out):
     wk = tr["meta"]["week"]
     wk2 = str(wk).zfill(2)
     head_col = col(color_of({}, wk2))
-    p = doc.add_paragraph(); r = p.add_run(tr["meta"].get("notes_head") or f"{wk}. hafta anlatım notu / Week {wk} lecture notes"); set_font(r, 14, True, head_col)
+    if mono:
+        head = f"{wk}. hafta anlatım notu" if langs[0] == "tr" else f"Week {wk} lecture notes"
+        sub = tr["meta"]["title"]
+    else:
+        head = f"{wk}. hafta anlatım notu / Week {wk} lecture notes"
+        sub = f"{tr['meta']['title']} / {en['meta']['title']}"
+    p = doc.add_paragraph(); r = p.add_run(tr["meta"].get("notes_head") or head); set_font(r, 14, True, head_col)
     p.paragraph_format.space_after = Pt(2)
-    p = doc.add_paragraph(); r = p.add_run(f"{tr['meta']['title']} / {en['meta']['title']}"); set_font(r, 11, False, GRAY)
+    p = doc.add_paragraph(); r = p.add_run(sub); set_font(r, 11, False, GRAY)
     p.paragraph_format.space_after = Pt(14)
     page = 1
     for st_, se in zip(tr["slides"], en["slides"]):
         if st_["type"] == "refs": continue
         c = col(color_of(st_["fields"], wk2)); sh = shared_of(st_["fields"], wk2)
-        for s, lang in ((st_, "tr"), (se, "en")):
+        for s, lang in zip((st_, se), langs):
             if s.get("notes"):
                 label = ("Slayt" if lang == "tr" else "Slide") + f" {page} · {s['title']}"
                 if sh:   # v10: iki derste ortak konu; etiket kırmızı ve karşılığı yazılı (öğretim elemanı için)

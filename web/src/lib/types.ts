@@ -125,3 +125,26 @@ export type Job = {
   error: string | null
   created_at: string
 }
+
+export type Settings = { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number }
+
+export type OutputFile = { id: string; doc: 'sunum' | 'anlatim_notu'; fmt: 'pptx' | 'docx' | 'pdf'; filename: string; size_bytes: number; created_at?: string }
+
+export type WeekDraft = {
+  id: string
+  week: number
+  version: number
+  language_layout: 'TR' | 'EN' | 'TR-EN'
+  settings: Settings
+  instruction?: string
+  findings: string[]
+  to_verify: string[]
+  created_at: string
+  outputs: OutputFile[]
+}
+
+export type WeekJob = { id: string; week: number; status: Job['status']; step: string; error: string | null; created_at: string; finished_at: string | null }
+
+export type WeekRow = { week: number; topic_tr: string; topic_en: string; note: string; draft: WeekDraft | null; job: WeekJob | null }
+
+export type ProduceInput = { settings: Partial<Record<keyof Settings, string | number>>; instruction: string }
