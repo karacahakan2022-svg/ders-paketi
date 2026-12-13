@@ -106,6 +106,8 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
   }
   const plan = d.outputs.filter((o) => o.doc === 'kapsam_tablosu')
   if (plan.length) rows.push({ label: 'Sınav planı (öğrenme çıktısı ve Bloom)', items: plan })
+  const lms = d.outputs.filter((o) => o.doc === 'soru_aktarimi')
+  if (lms.length) rows.push({ label: 'LMS soru bankası (XML: Moodle, ZIP: QTI 2.1 ile Canvas, Blackboard)', items: lms })
   const total = d.blind.checked || 0
   const firstWrong = Object.keys(d.blind.first ?? {}).length
   const left = Object.keys(d.blind.remaining ?? {}).length

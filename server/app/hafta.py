@@ -32,6 +32,8 @@ MIME = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pdf": "application/pdf",
+    "xml": "application/xml",
+    "zip": "application/zip",
 }
 SETTING_CHOICES = {
     "language_layout": {"TR", "EN", "TR-EN"},
