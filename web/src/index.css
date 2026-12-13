@@ -497,3 +497,12 @@ html { scroll-behavior: smooth; }
 .wp-check { grid-column: 1 / -1; display: flex !important; gap: 0.5rem; align-items: center; font-size: 0.875rem !important; }
 .wp-check input { width: auto; margin: 0; accent-color: var(--sea); }
 @media (max-width: 720px) { .wp-form { grid-template-columns: 1fr; } .wp-label { min-width: 0; } }
+.install-hint { position: relative; }
+.install-hint [role=note] { position: absolute; right: 0; top: 1.75rem; width: 16rem; z-index: 5; padding: 0.625rem 0.75rem; background: var(--surface, #fff); border: 1px solid var(--rule); border-radius: 6px; font-size: 0.8125rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+@media (max-width: 640px) {
+  .course-head { flex-wrap: wrap; gap: 0.75rem 1rem; }
+  .course-head > div { flex: 1 1 12rem; min-width: 0; }
+  .course-head .course-archive { position: static; order: 3; }
+  .tabs { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tab { white-space: nowrap; }
+}

@@ -135,6 +135,13 @@ Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 - Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
 - Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
 
+## Kurulabilen web uygulaması (PWA)
+
+Ön yüz telefona ve bilgisayara uygulama olarak kurulur (web/public/manifest.webmanifest, web/public/sw.js, web/src/components/InstallApp.tsx).
+Chrome, Edge ve Android'de üst çubukta "Uygulamayı yükle" çıkar; iPhone/iPad'de Safari "Paylaş > Ana Ekrana Ekle" ipucu bir kez gösterilir.
+Service worker yalnız uygulama kabuğunu, adı içeriğe göre değişen dosyaları (assets), tema önizlemelerini ve simgeleri önbelleğe alır; API, Supabase ve indirilen dosyalar önbelleğe girmez. Sayfa gezintisi önce ağdan gelir, ağ yoksa son kabuk açılır.
+Simgeler web/public/icons (192, 512, maskable 512, apple-touch 180). netlify.toml sw.js ve manifest için no-cache başlığı verir. Mağaza uygulaması (App Store, Play Store) pilottan sonra.
+
 ## Fotoğraf sayfaları ve ortaklık bağlantıları
 
 Haftalar ekranında "Fotoğraf ekle" (server/app/fotograf.py, migration 0019 week_photos, partner_clicks).
