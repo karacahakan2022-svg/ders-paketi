@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Assets } from '../components/Assets'
 import { UnitPicker, type UnitValue } from '../components/UnitPicker'
 import { api } from '../lib/api'
-import type { Usage } from '../lib/types'
+import type { Usage, InviteStats } from '../lib/types'
 import { profileGaps, useMe } from '../lib/me'
 
 const TITLES = ['Prof. Dr.', 'Doç. Dr.', 'Dr. Öğr. Üyesi', 'Öğr. Gör. Dr.', 'Öğr. Gör.', 'Arş. Gör. Dr.', 'Arş. Gör.']
@@ -71,6 +71,7 @@ export function Account({ onboarding = false }: { onboarding?: boolean }) {
         </div>
       </form>
       {!onboarding && <PlanUsage />}
+      {!onboarding && <Invite />}
       {!onboarding && <Assets />}
     </section>
   )
@@ -111,6 +112,31 @@ function PlanUsage() {
         </table>
       )}
       <p className="fine">Kredi ve plan satın alma yakında. Pilot süresince plan ve kredi bizden tanımlanır.</p>
+    </section>
+  )
+}
+
+function Invite() {
+  const [st, setSt] = useState<InviteStats | null>(null)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => { api.invite().then(setSt).catch(() => {}) }, [])
+  if (!st) return null
+  const url = `${window.location.origin}/?davet=${st.code}`
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { /* elle kopyalanır */ }
+  }
+  return (
+    <section className="plan" aria-labelledby="davet-h">
+      <h2 id="davet-h">Meslektaşınızı davet edin</h2>
+      <p>
+        Bu bağlantıyla hesap açan bir öğretim elemanı ilk haftasını hazırladığında ikinize de {st.reward} kredi yazılır
+        (en çok {st.max_rewarded} davet).
+      </p>
+      <div className="invite-row">
+        <input readOnly value={url} aria-label="Davet bağlantınız" onFocus={(e) => e.target.select()} />
+        <button className="quiet" onClick={copy}>{copied ? 'Kopyalandı' : 'Bağlantıyı kopyala'}</button>
+      </div>
+      <p className="fine">{st.invited ? `${st.invited} kişi davetinizle katıldı, ${st.rewarded} tanesi ilk haftasını hazırladı; ${st.credits_earned} kredi kazandınız.` : 'Henüz davetinizle katılan yok.'}</p>
     </section>
   )
 }

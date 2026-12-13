@@ -342,6 +342,10 @@ def produce(job: dict, step) -> dict:
         assert row
         version = row["version"]
         olgular.save(row["id"], course, week, facts)
+        from . import davet
+        with db.conn() as c:
+            davet.reward_if_due(c, course["owner_id"])
+            c.commit()
         fsum = olgular.summary(facts)
         outs = []
         for path, doc, fmt in ((pptx, "sunum", "pptx"), (pdf, "sunum", "pdf"), (notes, "anlatim_notu", "docx"), (notes_pdf, "anlatim_notu", "pdf")):

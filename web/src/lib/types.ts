@@ -264,3 +264,11 @@ export type AssignmentSlot = {
 }
 export type AssignmentsInfo = { proje: AssignmentSlot; odev: AssignmentSlot; drafted_weeks: number[] }
 export type AssignmentInput = { weeks: number[]; team: number; duration: number; start: string | null; local: string; instruction: string }
+
+export type InviteStats = { code: string; invited: number; rewarded: number; credits_earned: number; reward: number; max_rewarded: number }
+export type WeekShare = { token: string; path: string; views: number; created_at: string; version: number }
+export type PublicSlide = { title: string; type: string; num: string; subtitle: string; lead: string[]; blocks: { title: string; items: string[]; figure?: boolean }[] }
+export type PublicShare = {
+  course: { code: string; name: string; name_en: string }; instructor: string; institution: string; week: number; title: string
+  language_layout: string; slides: PublicSlide[]; pdf_url: string | null; invite_code: string
+}

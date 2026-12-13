@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider } from 'react-router-dom'
 import './index.css'
@@ -15,6 +15,12 @@ import { Login, SetPassword } from './pages/Login'
 import { ProfileForm } from './pages/ProfileForm'
 import { Sources } from './pages/Sources'
 import { Weeks } from './pages/Weeks'
+import { PublicWeek } from './pages/PublicWeek'
+import { api } from './lib/api'
+
+// Davet bağlantısı (?davet=KOD): kod girişten sonra hesaba bağlanmak üzere saklanır.
+const invite = new URLSearchParams(window.location.search).get('davet')
+if (invite) window.localStorage.setItem('dp-davet', invite)
 
 function Shell() {
   const { session, ready, mustSetPassword, passwordSet } = useSession()
@@ -40,6 +46,13 @@ function Signed({ email }: { email: string }) {
       </main>
     )
   }
+  const [inviteMsg, setInviteMsg] = useState('')
+  useEffect(() => {
+    const code = window.localStorage.getItem('dp-davet')
+    if (!me || !code) return
+    window.localStorage.removeItem('dp-davet')
+    api.claimInvite(code).then((r) => setInviteMsg(r.message)).catch(() => {})
+  }, [me])
   const gaps = me ? profileGaps(me) : []
   return (
     <>
@@ -53,6 +66,7 @@ function Signed({ email }: { email: string }) {
       </header>
       {!me && !error && <section className="page"><p className="muted">Yükleniyor…</p></section>}
       {!me && error && <section className="page"><p className="error" role="alert">{error}</p></section>}
+      {inviteMsg && <p className="invite-note" role="status">{inviteMsg} <button className="link small" onClick={() => setInviteMsg('')}>Kapat</button></p>}
       {me && gaps.length > 0 && <Account onboarding />}
       {me && gaps.length === 0 && <Outlet />}
     </>
@@ -60,6 +74,7 @@ function Signed({ email }: { email: string }) {
 }
 
 const router = createBrowserRouter([
+  { path: '/ornek/:token', element: <PublicWeek /> },
   {
     element: <Shell />,
     children: [

@@ -25,6 +25,8 @@ USERS = {
     "tok-su": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "su")), "email": "hoca@sabanciuniv.edu", "user_metadata": {}},
     "tok-pr": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "pr")), "email": "hoca@pirireis.edu.tr", "user_metadata": {}},
     "tok-ogrku": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "ogrku")), "email": "ad@ogr.ku.edu.tr", "user_metadata": {}},
+    "tok-dv1": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "dv1")), "email": "davet.eden@example.edu.tr", "user_metadata": {}},
+    "tok-dv2": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "dv2")), "email": "davet.edilen@example.edu.tr", "user_metadata": {}},
     "tok-gmail": {"id": str(uuid.uuid5(uuid.NAMESPACE_DNS, "gmail")), "email": "biri@gmail.com", "user_metadata": {}},
 }
 

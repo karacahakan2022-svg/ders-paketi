@@ -380,3 +380,23 @@ html { scroll-behavior: smooth; }
 .wq-make select { width: auto; padding: 0.125rem 0.25rem; font-size: 0.8125rem; }
 .wq-make button { white-space: nowrap; }
 @media (max-width: 640px) { .wq { margin-left: 0; } }
+
+/* Davet ve paylaşım */
+.invite-row { display: flex; gap: 0.5rem; }
+.invite-row input { flex: 1; min-width: 0; }
+.invite-note { margin: 0; padding: 0.625rem 1.5rem; background: #eef6f1; border-bottom: 1px solid #cfe3d7; }
+.ws { margin: 0.25rem 0 0 2.75rem; font-size: 0.875rem; display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: baseline; }
+.ws a { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .ws { margin-left: 0; } }
+.pub-meta { margin: 0; color: var(--muted, #56606b); }
+.public h1 { margin-top: 0.25rem; }
+.pub-slides { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 1rem; max-width: 52rem; }
+.pub-slide { background: #fff; border: 1px solid var(--line, #d9dee4); border-radius: 6px; padding: 1rem 1.25rem; }
+.pub-slide h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.pub-slide.title h2 { font-size: 1.375rem; }
+.pub-num { display: inline-block; min-width: 2.75rem; color: var(--muted, #56606b); font-variant-numeric: tabular-nums; font-weight: 500; }
+.pub-sub { margin: 0; color: var(--muted, #56606b); }
+.pub-block h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.pub-slide ul { margin: 0.25rem 0 0; padding-left: 1.25rem; line-height: 1.55; }
+.pub-fig { margin: 0.75rem 0 0; font-style: italic; }
+.pub-cta { max-width: 52rem; padding: 1rem 1.25rem; border-left: 3px solid var(--accent, #12505e); background: #fff; }

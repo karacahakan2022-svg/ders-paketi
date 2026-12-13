@@ -109,6 +109,14 @@ Uç noktalar: `GET/POST /api/courses/{id}/weeks/{w}/quiz` (`{"questions": 5-8}`)
 Puan: ara teslimler + son teslim + sözlü savunma (20) = 100. Uç noktalar: `GET /api/courses/{id}/assignments`, `POST /api/courses/{id}/assignments/{proje|odev}`.
 Tablo `assignment_drafts`, `outputs.assignment_draft_id` (migration 0014). Ekran: "Proje ve ödev" sekmesi.
 
+## Davet kredisi ve örnek hafta paylaşımı
+
+`server/app/davet.py`. Her hocanın davet kodu var (`GET /api/me/invite`); `/?davet=KOD` ile gelen hoca girişten sonra `POST /api/me/invite/claim`
+ile bağlanır (yalnız henüz hafta hazırlamamış hesap). Davet edilen ilk haftasını hazırlayınca ikisine de 2 kredi (`credit_ledger.reason='davet'`,
+davet eden en çok 10 ödül). Paylaşım: `POST/GET /api/courses/{id}/weeks/{w}/share`, `DELETE /api/shares/{token}`; giriş istemeyen
+`GET /api/public/share/{token}` haftanın sayfalarını (anlatım notu ve kaynakça olmadan) ve sunum PDF'inin imzalı bağlantısını verir. Ön yüz: `/ornek/:token`.
+Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.
