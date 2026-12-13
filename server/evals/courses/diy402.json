@@ -1,0 +1,41 @@
+{
+ "slug": "diy402",
+ "field": "Denizcilik",
+ "code": "DIY 402",
+ "name_tr": "Yatçılık ve Marina Yönetimi",
+ "name_en": "Yachting and Marina Management",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Yatçılık sektörü ve marina türleri",
+    "topic_en": "Yachting industry and marina types"
+   },
+   {
+    "week": 2,
+    "topic_tr": "Marina gelir kalemleri ve bağlama ücreti",
+    "topic_en": "Marina revenue items and berthing fees"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1,
+  2
+ ],
+ "exam": {
+  "exam": "V",
+  "weeks": [
+   1,
+   2
+  ],
+  "questions": 8,
+  "open_questions": 1,
+  "difficulty": "dengeli"
+ },
+ "source": {
+  "filename": "diy402_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Türkiye'de yat limanları Kültür ve Turizm Bakanlığından turizm işletmesi belgesi alır. Marina işletmesinin ana geliri bağlama ücretidir; ücret çoğunlukla teknenin boyuna göre metre başına belirlenir. Yıllık bağlama sözleşmesi günlük bağlamaya göre metre başına daha düşük ücret taşır. Deniz Turizmi Yönetmeliği yat limanında bağlama kapasitesinin belirli bir oranında araç park yeri ister. Marinaların öteki gelir kalemleri çekek ve bakım hizmeti, yakıt satışı, kira gelirleri ve hizmet bedelleridir."
+ }
+}

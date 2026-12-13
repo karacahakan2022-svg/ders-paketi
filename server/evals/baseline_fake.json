@@ -1,0 +1,17 @@
+{
+ "weeks": 13,
+ "exams": 4,
+ "week_ok_rate": 1.0,
+ "findings_per_week": 0.0,
+ "to_verify_per_week": 0.0,
+ "facts_sourced_rate": 0.25,
+ "banned_per_week": 10.0,
+ "long_sentence_rate": 0.003,
+ "pdf_tagged_rate": 1.0,
+ "exam_ok_rate": 1.0,
+ "blind_correct_rate": 1.0,
+ "exam_flagged_per_exam": 0.0,
+ "difficulty_gap_per_exam": 0.0,
+ "cost_usd_per_week": 0.0,
+ "cost_usd_total": 0.0
+}
