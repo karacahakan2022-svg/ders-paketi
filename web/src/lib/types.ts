@@ -36,7 +36,7 @@ export type Profile = {
   hours_practice: number | null
   level: string
   course_type: string
-  language_layout: 'TR' | 'EN' | 'TR-EN'
+  language_layout: 'oto' | 'TR' | 'EN' | 'TR-EN'
   exam_language: 'tr' | 'en'
   term_start: string
   class_day: string
@@ -54,10 +54,10 @@ export type Profile = {
   textbook: string
   references: string
   style_notes: string
-  narration?: 'sade' | 'standart' | 'akademik'
-  treatment?: 'ozet' | 'dengeli' | 'derin'
-  density?: 'az' | 'orta' | 'cok'
-  slides_per_week?: 6 | 10 | 12 | 20 | 24
+  narration?: 'oto' | 'sade' | 'standart' | 'akademik'
+  treatment?: 'oto' | 'ozet' | 'dengeli' | 'derin'
+  density?: 'oto' | 'az' | 'orta' | 'cok'
+  slides_per_week?: 'oto' | 6 | 10 | 12 | 20 | 24
 }
 
 export type Course = {
@@ -68,6 +68,8 @@ export type Course = {
   term: string
   profile: Profile
   missing: string[]
+  suggested?: string[]
+  settings?: { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number }
   source_count?: number
   created_at: string
   updated_at: string

@@ -207,3 +207,11 @@ html { scroll-behavior: smooth; }
 .steps label.on { background: var(--sea); border-color: var(--sea); color: #fff; position: relative; }
 .steps input { position: absolute; opacity: 0; pointer-events: none; }
 .steps label:has(input:focus-visible) { outline: 2px solid var(--sea); outline-offset: 2px; position: relative; }
+.suggested { border: 1px solid var(--rule); border-left: 4px solid var(--sea); background: var(--surface); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+.suggested h2 { font-family: var(--sans); font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
+.suggested p { margin: 0 0 0.5rem; color: var(--ink-2); font-size: 0.9375rem; }
+.suggested ul { margin: 0; padding-left: 1.25rem; columns: 2; color: var(--ink-2); font-size: 0.9375rem; }
+@media (max-width: 720px) { .suggested ul { columns: 1; } }
+.choice:has(label.auto) { grid-template-columns: repeat(4, 1fr); }
+.choice label.auto strong::after { content: ' · önerilen'; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 900px) { .choice:has(label.auto) { grid-template-columns: 1fr 1fr; } }

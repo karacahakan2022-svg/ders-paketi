@@ -58,7 +58,7 @@ export function Upcoming({ title, phase, children }: { title: string; phase: str
       <p>{children}</p>
       <p className="muted">Bu bölüm {phase}. aşamada açılacak.</p>
       {course.missing.length > 0 && (
-        <p className="warn-line">Üretime başlamadan önce ders profilindeki {course.missing.length} eksik alanın dolması gerekiyor.</p>
+        <p className="warn-line">Üretime başlamadan önce ders profilindeki {course.missing.length} gerekli alanın dolması gerekiyor.</p>
       )}
     </div>
   )

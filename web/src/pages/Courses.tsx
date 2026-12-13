@@ -38,7 +38,7 @@ export function Courses() {
                   </span>
                 </span>
                 <span className={c.missing.length ? 'status warn' : 'status done'}>
-                  {c.missing.length ? `${c.missing.length} eksik alan` : 'Profil tamam'}
+                  {c.missing.length ? `${c.missing.length} gerekli alan eksik` : 'Üretime hazır'}
                 </span>
               </Link>
             </li>

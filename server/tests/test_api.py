@@ -63,7 +63,8 @@ def test_course_crud_and_missing(client):
     assert c["code"] == "DIY406"
     assert len(c["profile"]["weeks"]) == 14
     assert c["profile"]["instructor"] == "Dr. Hakan Karaca"
-    assert "AKTS" in c["missing"]
+    assert c["missing"] == [] and "AKTS" in c["suggested"]
+    assert c["settings"]["slides_per_week"] == 10 and c["settings"]["language_layout"] == "TR"
     # başka hoca göremez
     assert client.get(f"/api/courses/{c['id']}", headers=h("tok-b")).status_code == 404
     assert client.get("/api/courses", headers=h("tok-b")).json() == []
@@ -74,11 +75,12 @@ def test_course_crud_and_missing(client):
     prof["assessments"] = [{"kind": "vize", "weight": 40, "date": "2027-04-06"}, {"kind": "final", "weight": 60}]
     prof["glossary"] = [{"tr": f"terim{i}", "en": f"term{i}"} for i in range(5)]
     r = client.put(f"/api/courses/{c['id']}", headers=h(), json={"code": "DIY406", "name_tr": "Deneme Dersi", "name_en": "Test Course", "term": "2027 Bahar", "profile": prof})
-    assert r.status_code == 200, r.text
+    assert r.json()["missing"] == [] and r.json()["suggested"] == []
+    assert r.json()["settings"]["language_layout"] == "TR-EN"
     assert r.json()["missing"] == []
     prof["assessments"][1]["weight"] = 50
     r = client.put(f"/api/courses/{c['id']}", headers=h(), json={"code": "DIY406", "name_tr": "Deneme Dersi", "name_en": "Test Course", "profile": prof})
-    assert any("yüzde 100" in m for m in r.json()["missing"])
+    assert any("yüzde 100" in m for m in r.json()["suggested"])
     d = client.get(f"/api/courses/{c['id']}/decisions", headers=h()).json()
     assert d[0]["instruction"] == "Ders profili güncellendi"
 
@@ -125,3 +127,12 @@ def test_delete_course(client):
     c = client.post("/api/courses", headers=h(), json={"code": "SIL100", "name_tr": "Silinecek"}).json()
     assert client.delete(f"/api/courses/{c['id']}", headers=h()).status_code == 204
     assert client.get(f"/api/courses/{c['id']}", headers=h()).status_code == 404
+
+
+def test_auto_settings():
+    from app.profile import CourseProfile, resolve_settings
+    p = CourseProfile()
+    assert resolve_settings(p) == {"language_layout": "TR", "narration": "standart", "treatment": "dengeli", "density": "orta", "slides_per_week": 10}
+    p = CourseProfile(level="Yüksek lisans", hours_theory=3, narration="sade", slides_per_week=24)
+    s = resolve_settings(p, "Corporate Finance")
+    assert s["language_layout"] == "TR-EN" and s["narration"] == "sade" and s["treatment"] == "derin" and s["slides_per_week"] == 24

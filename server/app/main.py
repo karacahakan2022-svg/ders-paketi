@@ -16,7 +16,7 @@ from . import db
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
-from .profile import CourseProfile, WeekPlan, missing_fields
+from .profile import CourseProfile, WeekPlan, missing_fields, resolve_settings, suggested_fields
 from .storage import storage
 
 logging.basicConfig(level=logging.INFO)
@@ -127,6 +127,8 @@ def _course_out(row: dict) -> dict:
     prof = CourseProfile.model_validate(row["profile"] or {})
     row["profile"] = prof.model_dump()
     row["missing"] = missing_fields(row["code"], row["name_tr"], row["name_en"], prof)
+    row["suggested"] = suggested_fields(row["code"], row["name_tr"], row["name_en"], prof)
+    row["settings"] = resolve_settings(prof, row["name_en"])
     return row
 
 

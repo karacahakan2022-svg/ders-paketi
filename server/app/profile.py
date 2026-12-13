@@ -48,7 +48,7 @@ class CourseProfile(BaseModel):
     hours_practice: int | None = None
     level: str = "Lisans"
     course_type: str = ""               # Zorunlu / Seçmeli
-    language_layout: Literal["TR", "EN", "TR-EN"] = "TR-EN"
+    language_layout: Literal["oto", "TR", "EN", "TR-EN"] = "oto"
     exam_language: Literal["tr", "en"] = "en"
     term_start: str = ""                # dönemin ilk ders günü, YYYY-MM-DD
     class_day: str = ""                 # ör. "Salı 13:00-15:50"
@@ -67,20 +67,47 @@ class CourseProfile(BaseModel):
     references: str = ""
     style_notes: str = ""               # hocanın üslup tercihleri, reddettiği kalıplar
     # Üretim ayarlarının dersteki varsayılanı; her hafta üretimden önce değiştirilebilir.
-    narration: Literal["sade", "standart", "akademik"] = "standart"     # anlatım
-    treatment: Literal["ozet", "dengeli", "derin"] = "dengeli"          # konu işleme
-    density: Literal["az", "orta", "cok"] = "orta"                     # bilgi içeriği
-    slides_per_week: Literal[6, 10, 12, 20, 24] = 10                   # içerik sayfası sayısı (kapak ve kaynakça hariç)
+    # "oto": hoca seçmezse sistem karar verir (resolve_settings).
+    narration: Literal["oto", "sade", "standart", "akademik"] = "oto"     # anlatım
+    treatment: Literal["oto", "ozet", "dengeli", "derin"] = "oto"         # konu işleme
+    density: Literal["oto", "az", "orta", "cok"] = "oto"                  # bilgi içeriği
+    slides_per_week: Literal["oto", 6, 10, 12, 20, 24] = "oto"            # içerik sayfası sayısı (kapak ve kaynakça hariç)
 
 
-# Üretime başlamadan dolu olması gereken alanlar (ürün tanımı: "eksik alanı sorar, tahmin etmez").
+def resolve_settings(p: CourseProfile, name_en: str = "") -> dict:
+    """Hocanın "Otomatik" bıraktığı üretim ayarlarını ders profilinden seçer."""
+    level = p.level.lower()
+    grad = "yüksek" in level or "lisansüstü" in level or "doktora" in level
+    hours = (p.hours_theory or 0) + (p.hours_practice or 0)
+    auto = {
+        "language_layout": "TR-EN" if name_en.strip() else "TR",
+        "narration": "akademik" if grad else "standart",
+        "treatment": "derin" if grad else "dengeli",
+        "density": "orta",
+        "slides_per_week": 6 if 0 < hours <= 1 else 10 if hours <= 2 else 12 if hours == 3 else 20,
+    }
+    return {k: (v if getattr(p, k) == "oto" else getattr(p, k)) for k, v in auto.items()}
+
+
+def bilingual(p: CourseProfile, name_en: str = "") -> bool:
+    return resolve_settings(p, name_en)["language_layout"] != "TR"
+
+
+# Üretimi durduran alanlar yalnız bunlardır. Gerisi önerilir: boş kalırsa sistem
+# kaynaklardan ve profilden önerir, hoca üretimden önce görür (Hakan, 2026-12-13).
 def missing_fields(code: str, name_tr: str, name_en: str, p: CourseProfile) -> list[str]:
     m: list[str] = []
     if not code.strip():
         m.append("Ders kodu")
     if not name_tr.strip():
         m.append("Dersin Türkçe adı")
-    if p.language_layout != "TR" and not name_en.strip():
+    return m
+
+
+def suggested_fields(code: str, name_tr: str, name_en: str, p: CourseProfile) -> list[str]:
+    m: list[str] = []
+    two = p.language_layout in ("EN", "TR-EN")
+    if two and not name_en.strip():
         m.append("Dersin İngilizce adı")
     if not p.instructor.strip():
         m.append("Öğretim elemanı adı")
@@ -95,11 +122,6 @@ def missing_fields(code: str, name_tr: str, name_en: str, p: CourseProfile) -> l
     filled = [w for w in p.weeks if w.topic_tr.strip()]
     if len(filled) < 14:
         m.append(f"14 haftanın konusu ({len(filled)} hafta dolu)")
-    if p.language_layout != "TR":
-        if [w for w in p.weeks if w.topic_tr.strip() and not w.topic_en.strip()]:
-            m.append("Hafta konularının İngilizcesi")
-        if [o for o in p.learning_outcomes if o.tr.strip() and not o.en.strip()]:
-            m.append("Öğrenme çıktılarının İngilizcesi")
     if not any(a.kind == "vize" for a in p.assessments):
         m.append("Vize tarihi ve ağırlığı")
     if not any(a.kind == "final" for a in p.assessments):
