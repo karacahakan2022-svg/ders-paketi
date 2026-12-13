@@ -379,6 +379,7 @@ def produce(job: dict, step) -> dict:
                str(ws.dir / "json" / "en.json") if len(langs) == 2 else "-", str(notes))
         if profile.ai_statement:
             olgular.add_statement(notes, langs)
+        photos_used = add_photos(course["id"], week, layout, pptx, accent, profile)
         step("Konuya uygun video aranıyor")
         videos_used = add_videos(course, week, wp, layout, usage, pptx, accent)
         ws.run("build/finalize_meta.py", str(pptx), str(notes))
@@ -429,7 +430,7 @@ def produce(job: dict, step) -> dict:
              Jsonb([o["filename"] for o in outs]), job["id"]),
         )
         return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
-                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "facts": fsum, "source_mix": mix,
+                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "photos": photos_used, "facts": fsum, "source_mix": mix,
                 "a11y": ws.a11y_report(contrast or None), "outputs": outs, "usage": usage.as_dict()}
     finally:
         ws.close()
@@ -451,9 +452,19 @@ def add_videos(course: dict, week: int, wp, layout: str, usage, pptx: Path, acce
     return [v["url"] for v in vids]
 
 
-def apply_videos(job: dict, step) -> dict:
-    """Hocanın video değişikliğini son taslağın sunumuna model çağrısı olmadan işler (kredi düşmez)."""
-    from . import video
+def add_photos(course_id: str, week: int, layout: str, pptx: Path, accent: str | None, profile: CourseProfile) -> int:
+    """Hocanın yüklediği fotoğrafları ayrı sayfa olarak sunuma ekler (seçilen içerik sayfasından sonra)."""
+    from . import fotograf
+    photos = fotograf.week_photos(course_id, week)
+    if not photos:
+        return 0
+    th = theme_config(profile, accent)
+    return fotograf.insert_slides(pptx, photos, layout, accent, storage().get, (th["font_head"], th["font_body"]))
+
+
+def _reapply(job: dict, step, label: str, what: str, mutate, none_msg: str) -> dict:
+    """Son taslağın sunumunu model çağrısı olmadan yeniden işler (kredi düşmez): mutate(pptx, course, week, layout,
+    accent, profile) eklenen sayfa sayısını döndürür; pptx ve pdf yerinde güncellenir, karar günlüğüne yazılır."""
     week = int((job.get("payload") or {}).get("week", 0))
     course = db.fetchone(
         "select id::text, owner_id::text, code, name_tr, name_en, term, profile from public.courses where id=%s",
@@ -464,7 +475,7 @@ def apply_videos(job: dict, step) -> dict:
         "select id::text, version, language_layout from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
         (course["id"], week))
     if not draft:
-        raise ProduceError("Bu hafta henüz üretilmedi; videolar ilk üretimde sunuma girer.")
+        raise ProduceError(none_msg)
     outs = {r["fmt"]: r for r in db.fetchall(
         "select id::text, fmt, filename, storage_path from public.outputs where draft_id=%s and doc='sunum'", (draft["id"],))}
     if "pptx" not in outs:
@@ -477,11 +488,10 @@ def apply_videos(job: dict, step) -> dict:
     ws = Workspace(toolkit_config(course, profile, owner, inst, accent))
     ws.lang = a11y_lang({"TR": ["tr"], "EN": ["en"]}.get(draft["language_layout"], ["tr", "en"]))
     try:
-        step("Videolar sunuma işleniyor")
+        step(f"{label} sunuma işleniyor")
         pptx = ws.dir / "out" / outs["pptx"]["filename"]
         pptx.write_bytes(storage().get(outs["pptx"]["storage_path"]))
-        vids = video.week_videos(course["id"], week)
-        n = video.insert_slides(pptx, vids, draft["language_layout"], accent)
+        n = mutate(pptx, course, week, draft["language_layout"], accent, profile)
         ws.run("build2/fix_pptx_app.py", str(pptx))
         step("PDF hazırlanıyor")
         pdf = ws.soffice_pdf(pptx)
@@ -493,8 +503,29 @@ def apply_videos(job: dict, step) -> dict:
             db.execute("update public.outputs set size_bytes=%s where id=%s", (len(b), outs[fmt]["id"]))
         db.execute(
             "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
-            (course["id"], course["owner_id"], f"{week}. haftanın videolarını sunuma işle",
-             f"{week}. hafta sürüm {draft['version']}: {n} video sayfası", Jsonb([outs["pptx"]["filename"]]), job["id"]))
-        return {"week": week, "draft_id": draft["id"], "videos": n}
+            (course["id"], course["owner_id"], f"{week}. haftanın {what} sunuma işle",
+             f"{week}. hafta sürüm {draft['version']}: {n} {label.lower()} sayfası", Jsonb([outs["pptx"]["filename"]]), job["id"]))
+        return {"week": week, "draft_id": draft["id"], "pages": n}
     finally:
         ws.close()
+
+
+def apply_videos(job: dict, step) -> dict:
+    """Hocanın video değişikliğini son taslağın sunumuna model çağrısı olmadan işler (kredi düşmez)."""
+    from . import video
+
+    def mutate(pptx, course, week, layout, accent, profile):
+        return video.insert_slides(pptx, video.week_videos(course["id"], week), layout, accent)
+    res = _reapply(job, step, "Video", "videolarını", mutate, "Bu hafta henüz üretilmedi; videolar ilk üretimde sunuma girer.")
+    return {**res, "videos": res["pages"]}
+
+
+def apply_photos(job: dict, step) -> dict:
+    """Hocanın fotoğraf değişikliğini son taslağın sunumuna işler (kredi düşmez)."""
+    def mutate(pptx, course, week, layout, accent, profile):
+        from . import fotograf
+        th = theme_config(profile, accent)
+        return fotograf.insert_slides(pptx, fotograf.week_photos(course["id"], week), layout, accent, storage().get,
+                                      (th["font_head"], th["font_body"]))
+    res = _reapply(job, step, "Fotoğraf", "fotoğraflarını", mutate, "Bu hafta henüz üretilmedi; fotoğraflar ilk üretimde sunuma girer.")
+    return {**res, "photos": res["pages"]}

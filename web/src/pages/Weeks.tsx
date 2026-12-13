@@ -5,6 +5,7 @@ import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/set
 import { Stepper } from '../components/Stepper'
 import { TimeFeedback } from '../components/TimeFeedback'
 import { WeekVideos } from '../components/WeekVideos'
+import { WeekPhotos } from '../components/WeekPhotos'
 import { WeekFacts } from '../components/WeekFacts'
 import { WeekQuiz } from '../components/WeekQuiz'
 import { WeekShare } from '../components/WeekShare'
@@ -88,6 +89,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
       {d && !busy && d.source_mix && <SourceMixLine mix={d.source_mix} />}
       {d && !busy && d.facts && d.facts.total > 0 && <WeekFacts courseId={courseId} week={r.week} counts={d.facts} version={d.version} />}
       <WeekVideos courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
+      <WeekPhotos courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
       <WeekQuiz courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
       {d && !busy && <Commands courseId={courseId} target="hafta" week={r.week} onApplied={onStarted} />}
       {d && !busy && <WeekShare courseId={courseId} week={r.week} version={d.version} />}

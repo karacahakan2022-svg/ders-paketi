@@ -305,3 +305,7 @@ export type CommandRun = {
 }
 
 export type Theme = { key: string; name: string; accent: string; font_head: string; font_body: string; style: 'cizgi' | 'serit'; about: string; preview: string }
+
+export type WeekPhoto = { id: string; week: number; filename: string; width: number; height: number; caption_tr: string; caption_en: string; source_note: string; after_title: string; created_at: string }
+export type PartnerLink = { key: string; name: string; paid: boolean; url: string; affiliate: boolean }
+export type WeekPhotos = { items: WeekPhoto[]; max: number; partners: PartnerLink[]; job: { id: string; kind: string; status: string; step: string | null; error: string | null; created_at: string } | null }
