@@ -24,7 +24,7 @@ export function WeekShare({ courseId, week, version }: { courseId: string; week:
   }
   const stale = share && share.version !== version
   return (
-    <div className="ws">
+    <div className="wshare">
       {!share && <button className="link small" onClick={make}>Örnek olarak paylaş</button>}
       {share && (
         <>

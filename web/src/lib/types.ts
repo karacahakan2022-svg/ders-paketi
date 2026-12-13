@@ -290,3 +290,15 @@ export type SyllabusAssessment = { kind: string; label_tr: string; label_en: str
 export type SyllabusPlan = { weeks: SyllabusWeek[]; assessments: SyllabusAssessment[]; total: number; warnings: string[] }
 export type SyllabusVersion = { id: string; version: number; lang: string; warnings: string[]; created_at: string; outputs: { id: string; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number }[] }
 export type SyllabusInfo = { preview: SyllabusPlan; latest: SyllabusVersion | null }
+
+export type CommandInfo = { key: string; label: string; target: 'hafta' | 'sinav'; scope: 'sayfa' | 'hafta' | 'soru' | 'sinav'; syncs: string }
+export type SlideRef = { index: number; title: string; type: string }
+export type SlideChange = { index: number | null; title: string; old: string; new: string }
+export type ItemChange = { index: number; problem: string; old: Record<string, unknown>; new: Record<string, unknown> }
+export type JobLite = { status: string; step: string; error: string | null } | null
+export type CommandRun = {
+  id: string; command: string; label: string; scope: string; week: number | null; exam: string | null; slide: number | null; question: number | null
+  status: 'kuyrukta' | 'onizleme' | 'degisiklik_yok' | 'rapor' | 'uygulandi' | 'reddedildi' | 'hata'
+  result: { changes?: Record<string, SlideChange[]> | ItemChange[]; report?: { index: number; basis: string; problem: string }[]; solved?: number; total?: number }
+  created_at: string; job: JobLite; applied_job: JobLite
+}

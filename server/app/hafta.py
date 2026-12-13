@@ -310,12 +310,20 @@ def produce(job: dict, step) -> dict:
         mix = kaynak_plani.mix(sources, plan["items"])
 
         md: dict[str, str] = {}
-        if "tr" in langs:
+        override = payload.get("md") or {}
+        if override:
+            # Hazır komutun onaylanan metni: model yeniden yazmaz, yalnız derlenir ve denetlenir.
+            if set(override) != set(langs):
+                raise ProduceError("Komut metninin dilleri haftanın dil düzeniyle uyuşmuyor.")
+            md = {l: clean_md(override[l]) for l in langs}
+            for l in langs:
+                parse_md(ws, md[l], l)
+        if "tr" in langs and "tr" not in md:
             step("Türkçe sunum ve not yazılıyor")
             md["tr"] = clean_md(llm.write(prompts.SYSTEM, prompts.build_writer(
                 course, pdict, week, st, "tr", sources, instruction, lecture_date(profile, week, "tr")), usage, "tr"))
             parse_md(ws, md["tr"], "tr")
-        if "en" in langs:
+        if "en" in langs and "en" not in md:
             step("İngilizce sunum ve not yazılıyor")
             if "tr" in md:
                 text = llm.write(prompts.SYSTEM, prompts.build_english(md["tr"], week), usage, "en")
@@ -331,7 +339,7 @@ def produce(job: dict, step) -> dict:
         notes = ws.dir / "out" / f"{stem}_Anlatim_Notu.docx"
         first = langs[0]
         findings: list[tuple[str, str]] = []
-        for rnd in range(FIX_ROUNDS + 1):
+        for rnd in range((0 if override else FIX_ROUNDS) + 1):
             step("Denetleniyor" if rnd == 0 else f"Düzeltme turu {rnd} denetleniyor")
             data = {l: parse_md(ws, md[l], l) for l in langs}
             a = ws.dir / "json" / f"{first}.json"
@@ -344,7 +352,7 @@ def produce(job: dict, step) -> dict:
                 lang = "en" if (" en " in f or (parity and len(langs) == 2)) else first
                 findings.append((lang, f))
             findings += overflow(ws, pdf, data[first], langs)
-            if not findings or rnd == FIX_ROUNDS:
+            if not findings or rnd == FIX_ROUNDS or override:
                 break
             for lang in langs:
                 mine = [f for l, f in findings if l == lang]

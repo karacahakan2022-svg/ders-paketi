@@ -377,6 +377,41 @@ def latest_week_md(course_id: str, weeks: list[int], lang: str) -> dict[str, str
     return out
 
 
+def _exam_cfg(course: dict, profile: CourseProfile, owner: dict) -> tuple[dict, str | None]:
+    inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s", (profile.institution_id,)) if profile.institution_id else None
+    use_inst = profile.formats.get("sinav", "oto") != "standart"
+    eff = formats.effective(profile.institution_id if use_inst else None, profile.faculty_id if use_inst else None,
+                            profile.department_id if use_inst else None)
+    accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+    template = (eff.get("sinav", {}).get("settings") or {}).get("template") if use_inst else None
+    from .erisilebilirlik import safe_accent
+    try:
+        safe = safe_accent(accent)["color"] if accent else None
+    except ValueError:
+        safe = None
+    return toolkit_config(course, profile, owner, inst, safe), template
+
+
+def reassemble(course_id: str, exam: str, items: list[dict], instruction: str, job: dict, step) -> dict:
+    """Son sınav sürümünün sorularını (komutla değişmiş hâliyle) yeni sürüm olarak dizer; model çağrısı yok."""
+    course = db.fetchone(
+        "select id::text, owner_id::text, code, name_tr, name_en, term, profile from public.courses where id=%s", (course_id,))
+    d = db.fetchone("""select settings, open_items, blind from public.exam_drafts where course_id=%s and exam=%s
+                       order by version desc limit 1""", (course_id, exam))
+    if not course or not d:
+        raise ProduceError("Sınav bulunamadı.")
+    owner = db.fetchone("select full_name, title from public.app_users where id=%s", (course["owner_id"],)) or {}
+    profile = CourseProfile.model_validate(course["profile"] or {})
+    st = {k: v for k, v in d["settings"].items() if k not in ("langs", "student_lang")}
+    langs = d["settings"].get("langs") or ["tr"]
+    student = d["settings"].get("student_lang") or langs[0]
+    slides = latest_week_md(course_id, st["weeks"], langs[0])
+    cfg, template = _exam_cfg(course, profile, owner)
+    findings = [f"Soru {i + 1} ({it.get('basis', '')}): {p}" for i, it in enumerate(items) if (p := "; ".join(item_problems(it, langs, slides)))]
+    return _assemble(course, profile, owner, st, exam, items, d["open_items"] or [], {}, {}, findings, langs, student, slides,
+                     instruction, llm.Usage(), step, cfg, cfg["file_prefix"], template, job)
+
+
 def produce(job: dict, step) -> dict:
     payload = job.get("payload") or {}
     exam = payload.get("exam")
@@ -400,13 +435,7 @@ def produce(job: dict, step) -> dict:
     if missing:
         raise ProduceError("Şu haftaların sunumu henüz hazırlanmadı: " + ", ".join(map(str, missing)) + ".")
 
-    inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s", (profile.institution_id,)) if profile.institution_id else None
-    use_inst = profile.formats.get("sinav", "oto") != "standart"
-    eff = formats.effective(profile.institution_id if use_inst else None, profile.faculty_id if use_inst else None,
-                            profile.department_id if use_inst else None)
-    accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
-    template = (eff.get("sinav", {}).get("settings") or {}).get("template") if use_inst else None
-    cfg = toolkit_config(course, profile, owner, inst, accent.lstrip("#").upper() if accent else None)
+    cfg, template = _exam_cfg(course, profile, owner)
     prefix = cfg["file_prefix"]
     usage = llm.Usage()
 

@@ -1335,6 +1335,162 @@ def apply_videos(course_id: str, week: int, user: User = Depends(current_user)) 
     return job
 
 
+# --- Hazır komutlar ---------------------------------------------------------------------
+
+@app.get("/api/commands")
+def list_commands(user: User = Depends(current_user)) -> list[dict]:
+    from . import komutlar
+    return komutlar.catalog()
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/slides")
+def week_slides(course_id: str, week: int, user: User = Depends(current_user)) -> list[dict]:
+    from . import komutlar
+    _own_course(course_id, user)
+    _week_no(week)
+    d = db.fetchone("select md_tr, md_en from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
+                    (course_id, week))
+    if not d:
+        raise HTTPException(404, "Bu hafta henüz hazırlanmadı.")
+    return komutlar.content_slides(d["md_tr"] or d["md_en"])
+
+
+class CommandIn(BaseModel):
+    command: str
+    slide: int | None = Field(default=None, ge=0, le=80)
+    question: int | None = Field(default=None, ge=0, le=60)
+
+
+def _run_out(r: dict) -> dict:
+    from . import komutlar
+    meta = komutlar.COMMANDS.get(r["command"], {})
+    return {"id": str(r["id"]), "command": r["command"], "label": meta.get("label", r["command"]), "scope": meta.get("scope"),
+            "week": r["week"], "exam": r["exam"], "slide": r["slide"], "question": r["question"], "status": r["status"],
+            "result": r["result"], "created_at": r["created_at"], "decided_at": r["decided_at"],
+            "job": db.fetchone("select status, step, error from public.jobs where id=%s", (r["job_id"],)) if r["job_id"] else None,
+            "applied_job": db.fetchone("select status, step, error from public.jobs where id=%s", (r["applied_job_id"],))
+            if r["applied_job_id"] else None}
+
+
+def _start_command(course_id: str, user: User, body: CommandIn, target: str, week: int | None, exam: str | None) -> dict:
+    from . import komutlar
+    cmd = komutlar.COMMANDS.get(body.command)
+    if not cmd or cmd["target"] != target:
+        raise HTTPException(422, "Komut bulunamadı.")
+    if cmd["scope"] == "sayfa" and body.slide is None:
+        raise HTTPException(422, "Komut için bir sayfa seçin.")
+    if cmd["scope"] == "soru" and body.question is None:
+        raise HTTPException(422, "Komut için bir soru seçin.")
+    if target == "hafta" and not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course_id, week)):
+        raise HTTPException(409, "Komut haftanın sunumu üzerinde çalışır. Önce bu haftayı hazırlayın.")
+    if target == "sinav" and not db.fetchone("select 1 from public.exam_drafts where course_id=%s and exam=%s", (course_id, exam)):
+        raise HTTPException(409, "Komut sınav üzerinde çalışır. Önce sınavı hazırlayın.")
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        busy = c.execute("select course_id::text, kind, week, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')",
+                         (user.id,)).fetchall()
+        if any(r["course_id"] == course_id and ((week and r["week"] == week) or (exam and r["exam"] == exam)) for r in busy):
+            raise HTTPException(409, "Bu " + ("hafta" if week else "sınav") + " için bir iş sürüyor. Bitince yeniden deneyin.")
+        if len(busy) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
+        run = c.execute(
+            """insert into public.command_runs(course_id, owner_id, command, week, exam, slide, question)
+               values (%s,%s,%s,%s,%s,%s,%s) returning *""",
+            (course_id, user.id, body.command, week, exam, body.slide if cmd["scope"] == "sayfa" else None,
+             body.question if cmd["scope"] == "soru" else None)).fetchone()
+        job = c.execute(
+            "insert into public.jobs(course_id, owner_id, kind, week, exam, payload) values (%s,%s,'komut',%s,%s,%s) returning id::text",
+            (course_id, user.id, week, exam, Jsonb({"run_id": str(run["id"])}))).fetchone()
+        c.execute("update public.command_runs set job_id=%s where id=%s", (job["id"], run["id"]))
+        c.commit()
+    return _run_out(db.fetchone("select * from public.command_runs where id=%s", (run["id"],)))
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/commands", status_code=201)
+def week_command(course_id: str, week: int, body: CommandIn, user: User = Depends(current_user)) -> dict:
+    course = _course_out(_own_course(course_id, user))
+    _week_no(week)
+    _producible(course)
+    return _start_command(course_id, user, body, "hafta", week, None)
+
+
+@app.post("/api/courses/{course_id}/exams/{exam}/commands", status_code=201)
+def exam_command(course_id: str, exam: str, body: CommandIn, user: User = Depends(current_user)) -> dict:
+    course = _course_out(_own_course(course_id, user))
+    if exam not in ("V", "F"):
+        raise HTTPException(404, "Sınav bulunamadı.")
+    _producible(course)
+    return _start_command(course_id, user, body, "sinav", None, exam)
+
+
+@app.get("/api/courses/{course_id}/commands")
+def course_commands(course_id: str, week: int | None = None, exam: str | None = None,
+                    user: User = Depends(current_user)) -> list[dict]:
+    _own_course(course_id, user)
+    rows = db.fetchall(
+        """select * from public.command_runs where course_id=%s and (%s::int is null or week=%s) and (%s::text is null or exam=%s)
+           order by created_at desc limit 10""", (course_id, week, week, exam, exam))
+    return [_run_out(r) for r in rows]
+
+
+def _own_run(run_id: str, user: User) -> dict:
+    if not _is_uuid(run_id):
+        raise HTTPException(404, "Komut bulunamadı.")
+    r = db.fetchone("select * from public.command_runs where id=%s and owner_id=%s", (run_id, user.id))
+    if not r:
+        raise HTTPException(404, "Komut bulunamadı.")
+    return r
+
+
+@app.get("/api/commands/{run_id}")
+def get_command(run_id: str, user: User = Depends(current_user)) -> dict:
+    return _run_out(_own_run(run_id, user))
+
+
+class ApplyIn(BaseModel):
+    choice: int | None = Field(default=None, ge=0, le=5)    # Soruyu yenile: seçilen alternatif
+
+
+@app.post("/api/commands/{run_id}/apply")
+def apply_command(run_id: str, body: ApplyIn, user: User = Depends(current_user)) -> dict:
+    """Önizlemesi onaylanan komut: hafta ya da sınav yeni sürüm olarak derlenir. Kredi düşmez."""
+    from . import komutlar
+    r = _own_run(run_id, user)
+    if r["status"] != "onizleme":
+        raise HTTPException(409, "Bu komutun uygulanacak önizlemesi yok.")
+    cmd = komutlar.COMMANDS[r["command"]]
+    res = r["result"]
+    if cmd["target"] == "hafta":
+        last = db.fetchone("select id::text from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
+                           (str(r["course_id"]), r["week"]))
+        if not last or last["id"] != res.get("draft_id"):
+            raise HTTPException(409, "Haftanın daha yeni bir sürümü var; komutu yeniden çalıştırın.")
+        kind, week, exam = "hafta", r["week"], None
+        payload = {"week": r["week"], "md": res["new_md"], "settings": res.get("settings") or {},
+                   "instruction": f"Komut: {cmd['label']}" + (f" (sayfa {r['slide'] + 1})" if r["slide"] is not None else ""),
+                   "command_run": str(r["id"])}
+    else:
+        if r["command"] == "soru_yenile" and body.choice is None:
+            raise HTTPException(422, "Yeni sorulardan birini seçin.")
+        kind, week, exam = "komut_sinav", None, r["exam"]
+        payload = {"run_id": str(r["id"]), "choice": body.choice}
+    with db.conn() as c:
+        job = c.execute("insert into public.jobs(course_id, owner_id, kind, week, exam, payload) values (%s,%s,%s,%s,%s,%s) returning id::text",
+                        (str(r["course_id"]), user.id, kind, week, exam, Jsonb(payload))).fetchone()
+        c.execute("update public.command_runs set status='uygulandi', decided_at=now(), applied_job_id=%s where id=%s", (job["id"], r["id"]))
+        c.commit()
+    return _run_out(db.fetchone("select * from public.command_runs where id=%s", (r["id"],)))
+
+
+@app.post("/api/commands/{run_id}/reject")
+def reject_command(run_id: str, user: User = Depends(current_user)) -> dict:
+    r = _own_run(run_id, user)
+    if r["status"] != "onizleme":
+        raise HTTPException(409, "Bu komut zaten sonuçlandı.")
+    db.execute("update public.command_runs set status='reddedildi', decided_at=now() where id=%s", (r["id"],))
+    return _run_out(db.fetchone("select * from public.command_runs where id=%s", (r["id"],)))
+
+
 # --- Syllabus ------------------------------------------------------------------------
 
 @app.get("/api/courses/{course_id}/syllabus")
