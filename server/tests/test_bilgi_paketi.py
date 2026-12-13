@@ -50,3 +50,41 @@ def test_suggest_flow(client):
     assert [w["week"] for w in sug["weeks"]] == [1, 2, 8] and sug["weeks"][2]["note"] == "Ara sınav"
     assert [a["kind"] for a in sug["assessments"]] == ["vize", "final"]
     assert client.get(f"/api/courses/{cid}", headers=h()).json()["profile"]["ects"] is None   # profile yazılmadı
+
+
+def test_fetch_connects_to_checked_ip(monkeypatch):
+    """DNS rebinding: ad bir kez çözümlenir, bağlantı denetlenen IP'ye kurulur."""
+    import socket
+    calls = []
+
+    def fake_gai(host, port, proto=0):
+        calls.append(host)
+        ip = "93.184.216.34" if len(calls) == 1 else "127.0.0.1"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+    monkeypatch.setattr(socket, "getaddrinfo", fake_gai)
+    seen = {}
+
+    class Resp:
+        status_code = 200
+        headers = {"content-type": "text/html"}
+        encoding = "utf-8"
+        def iter_bytes(self): yield b"<p>Ders bilgi formu</p>"
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    class Client:
+        def __init__(self, **kw): seen["kw"] = kw
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def stream(self, method, url, headers=None, extensions=None):
+            seen.update(url=url, headers=headers, ext=extensions)
+            return Resp()
+    monkeypatch.setattr(bp.httpx, "Client", Client)
+    assert bp.fetch_url("https://obs.ku.edu.tr/ders?id=5", ["ku.edu.tr"]) == "Ders bilgi formu"
+    assert seen["url"] == "https://93.184.216.34/ders?id=5"
+    assert seen["headers"]["Host"] == "obs.ku.edu.tr" and seen["ext"] == {"sni_hostname": "obs.ku.edu.tr"}
+    assert seen["kw"]["trust_env"] is False and calls == ["obs.ku.edu.tr"]
+    # özel ağa çıkan ad reddedilir
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p, proto=0: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", p))])
+    with pytest.raises(ProduceError):
+        bp.fetch_url("https://obs.ku.edu.tr/x", ["ku.edu.tr"])

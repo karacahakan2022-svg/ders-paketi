@@ -40,20 +40,26 @@ YANIT: Yalnız JSON nesnesi, kod çiti yok:
 """
 
 
-def _host_ok(host: str, allowed_domains: list[str]) -> bool:
+def _public_ip(host: str, allowed_domains: list[str]) -> str | None:
+    """Adres üniversite alan adındaysa ve bütün kayıtları genel IP'ye çıkıyorsa bağlanılacak IP'yi döndürür.
+    Bağlantı bu IP'ye kurulur (DNS rebinding: ad ikinci kez çözümlenmez)."""
     host = (host or "").lower().rstrip(".")
     if not host or re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host):
-        return False
+        return None
     if not (host.endswith(".edu.tr") or host.endswith(".edu") or any(host == d or host.endswith("." + d) for d in allowed_domains)):
-        return False
+        return None
     try:
-        for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                return False
-    except socket.gaierror:
-        return False
-    return True
+        ips = [ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)]
+    except (socket.gaierror, ValueError):
+        return None
+    if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
+        return None
+    v4 = [ip for ip in ips if ip.version == 4]
+    return str((v4 or ips)[0])
+
+
+def _host_ok(host: str, allowed_domains: list[str]) -> bool:
+    return _public_ip(host, allowed_domains) is not None
 
 
 def html_text(html: str) -> str:
@@ -69,10 +75,17 @@ def html_text(html: str) -> str:
 
 def fetch_url(url: str, allowed_domains: list[str]) -> str:
     u = urlparse(url.strip())
-    if u.scheme != "https" or not _host_ok(u.hostname or "", allowed_domains):
+    ip = _public_ip(u.hostname or "", allowed_domains) if u.scheme == "https" else None
+    if not ip or u.username or u.password:
         raise ProduceError("Bilgi paketi bağlantısı https ile başlayan bir üniversite adresi olmalı (ör. obs.universite.edu.tr).")
+    host = u.hostname
+    netloc = (f"[{ip}]" if ":" in ip else ip) + (f":{u.port}" if u.port else "")
+    target = u._replace(netloc=netloc).geturl()
     try:
-        with httpx.stream("GET", url, timeout=15, follow_redirects=False, headers={"User-Agent": "DersPaketi/1.0"}) as r:
+        # Denetlenen IP'ye bağlanılır; sertifika ve SNI asıl ada göre doğrulanır, vekil sunucu kullanılmaz.
+        with httpx.Client(trust_env=False, timeout=15, follow_redirects=False) as cl, \
+                cl.stream("GET", target, headers={"User-Agent": "DersPaketi/1.0", "Host": host},
+                          extensions={"sni_hostname": host}) as r:
             if r.status_code != 200:
                 raise ProduceError(f"Bilgi paketi sayfası açılamadı (HTTP {r.status_code}). Sayfayı PDF olarak kaydedip yükleyin.")
             data = b""
