@@ -193,3 +193,25 @@ export type ExamRow = { exam: ExamCode; defaults: ExamDefaults; draft: ExamDraft
 export type ExamsInfo = { drafted_weeks: number[]; langs: string[]; student_lang: string; exams: ExamRow[] }
 
 export type ExamInput = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; instruction: string }
+
+export type WeekVideo = {
+  id: string
+  week: number
+  video_id: string
+  url: string
+  title: string
+  channel: string
+  duration: string
+  thumbnail_url: string
+  license: string
+  origin: 'sistem' | 'oneri' | 'hoca'
+}
+
+export type VideoSuggestion = Omit<WeekVideo, 'id' | 'week' | 'origin'> & { description: string }
+
+export type WeekVideos = {
+  items: WeekVideo[]
+  job: { id: string; status: string; step: string; error: string | null; created_at: string } | null
+  suggest_available: boolean
+  max: number
+}

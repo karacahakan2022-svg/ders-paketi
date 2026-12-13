@@ -88,6 +88,8 @@ def write(system: str, user: str, usage: Usage, task: str = "", model: str | Non
 
 def _fake(task: str, user: str) -> str:
     week = int(re.search(r"HAFTA_NO:\s*(\d+)", user).group(1)) if re.search(r"HAFTA_NO:\s*(\d+)", user) else 1
+    if task == "video_pick":
+        return "1"
     if task == "exam_fix":
         return "[]"
     if task == "exam_open":

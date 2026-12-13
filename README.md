@@ -106,3 +106,9 @@ Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan,
 ## Kurulum denetimi
 
 `GET /api/health?detay=1` kurulumun eksiklerini listeler (yalnız var/yok, değer göstermez): Supabase adresi ve gizli anahtarı, ön yüz adresi (CORS), yönetici e-postası, işçinin çalışıp çalışmadığı ve model anahtarının girilip girilmediği. İşçi 30 saniyede bir `worker_heartbeat` satırını günceller.
+
+## Sunumlara video
+
+- Haftalık üretimde sistem haftanın konusuyla YouTube'da arar (YouTube Data API v3, `YOUTUBE_API_KEY`; gömülebilir, güvenli arama, 2-40 dakika). Adaylardan konuya gerçekten uyanı Sonnet 5.5 düşük çabayla seçer (yoksa "0"); seçilen video terimler sayfasından önce "Video" sayfası olarak girer: küçük resim + tıklanabilir bağlantı. Video indirilmez.
+- Hoca Haftalar ekranında videoyu kaldırır, önerilerden başkasını seçer ya da kendi YouTube bağlantısını verir (haftada en çok 3). "Sunuma işle" son sürümün pptx ve pdf'ini model çağrısı ve kredi olmadan yeniler (iş türü `video`). Hoca kaldırdıysa sistem o haftaya yeniden video eklemez (`video_optout`).
+- Arama sonuçları 7 gün önbellekte (`video_suggestions`); API kotası günde 10.000 birim, arama 100 birim. Anahtar yoksa öneri kapalıdır, hoca yine bağlantı ekleyebilir.

@@ -24,6 +24,9 @@ services:
       # Pilot (Bahar 2027): hocalar kotaya takılmasın; satışa geçince "tek" yapılır ya da silinir
       - key: DEFAULT_PLAN
         value: kurum
+      # Video önerisi (isteğe bağlı): Google Cloud > YouTube Data API v3 anahtarı
+      - key: YOUTUBE_API_KEY
+        sync: false
       - key: STORAGE_BUCKET
         value: ders-paketi
   - type: worker
@@ -43,6 +46,8 @@ services:
       - key: SUPABASE_SECRET_KEY
         sync: false
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
         sync: false
       - key: STORAGE_BUCKET
         value: ders-paketi
