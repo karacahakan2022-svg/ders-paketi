@@ -1,0 +1,41 @@
+{
+ "slug": "ikt101",
+ "field": "İktisat",
+ "code": "IKT 101",
+ "name_tr": "İktisada Giriş",
+ "name_en": "Introduction to Economics",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Arz, talep ve piyasa dengesi",
+    "topic_en": "Supply, demand and market equilibrium"
+   },
+   {
+    "week": 2,
+    "topic_tr": "Esneklik",
+    "topic_en": "Elasticity"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1,
+  2
+ ],
+ "exam": {
+  "exam": "V",
+  "weeks": [
+   1,
+   2
+  ],
+  "questions": 8,
+  "open_questions": 1,
+  "difficulty": "dengeli"
+ },
+ "source": {
+  "filename": "ikt101_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Talep yasasına göre öteki koşullar sabitken bir malın fiyatı arttıkça talep edilen miktar azalır. Piyasa dengesi arz edilen miktarın talep edilen miktara eşit olduğu fiyatta oluşur. Talep Qd = 100 - 2P ve arz Qs = 20 + 2P ise denge fiyatı 20, denge miktarı 60'tır. Talebin fiyat esnekliği talep edilen miktardaki yüzde değişimin fiyattaki yüzde değişime oranıdır."
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "slug": "egt205",
+ "field": "Eğitim",
+ "code": "EGT 205",
+ "name_tr": "Ölçme ve Değerlendirme",
+ "name_en": "Measurement and Evaluation",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Güvenirlik ve geçerlik",
+    "topic_en": "Reliability and validity"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1
+ ],
+ "exam": null,
+ "source": {
+  "filename": "egt205_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Güvenirlik bir ölçme aracının tutarlı sonuç verme derecesidir. Cronbach alfa katsayısı iç tutarlılık güvenirliğini gösterir ve 0,70 ve üzeri çoğunlukla yeterli kabul edilir. Geçerlik aracın ölçmek istediği özelliği ölçme derecesidir. Kapsam geçerliği için belirtke tablosu hazırlanır; tablo konuları ve öğrenme düzeylerini soru sayısıyla eşler."
+ }
+}

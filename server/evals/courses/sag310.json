@@ -1,0 +1,26 @@
+{
+ "slug": "sag310",
+ "field": "Sağlık",
+ "code": "SAG 310",
+ "name_tr": "Sağlık Kurumları Yönetimi",
+ "name_en": "Healthcare Management",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Hastane performans göstergeleri",
+    "topic_en": "Hospital performance indicators"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1
+ ],
+ "exam": null,
+ "source": {
+  "filename": "sag310_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Yatak doluluk oranı belirli bir dönemde kullanılan hasta gününün kullanılabilir yatak gününe oranıdır. Ortalama kalış süresi toplam hasta gününün taburcu edilen hasta sayısına bölünmesiyle bulunur. 100 yataklı bir hastanede 30 günde 2.400 hasta günü gerçekleşmişse yatak doluluk oranı yüzde 80'dir. Sağlık Bakanlığı kamu hastanelerinde bu göstergeleri aylık izler."
+ }
+}

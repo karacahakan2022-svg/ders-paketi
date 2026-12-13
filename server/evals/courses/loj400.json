@@ -1,0 +1,41 @@
+{
+ "slug": "loj400",
+ "field": "Lojistik",
+ "code": "LOJ 400",
+ "name_tr": "Tedarik Zinciri Yönetimi",
+ "name_en": "Supply Chain Management",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Tedarik zinciri kavramı ve aktörleri",
+    "topic_en": "Supply chain concept and actors"
+   },
+   {
+    "week": 2,
+    "topic_tr": "Stok yönetimi ve ekonomik sipariş miktarı",
+    "topic_en": "Inventory management and economic order quantity"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1,
+  2
+ ],
+ "exam": {
+  "exam": "V",
+  "weeks": [
+   1,
+   2
+  ],
+  "questions": 8,
+  "open_questions": 1,
+  "difficulty": "dengeli"
+ },
+ "source": {
+  "filename": "loj400_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Tedarik zinciri hammadde tedarikçisinden son tüketiciye kadar ürün, bilgi ve para akışını kapsar. Ekonomik sipariş miktarı modeli yıllık talep, sipariş maliyeti ve birim stok tutma maliyetinden hesaplanır: EOQ = karekök(2DS/H). Yıllık talebi 12.000 adet, sipariş maliyeti 50 TL ve birim stok tutma maliyeti 3 TL olan bir ürün için EOQ yaklaşık 632 adettir. Stok tutma maliyeti depolama, sigorta, sermaye bağlama ve eskime maliyetlerinden oluşur."
+ }
+}

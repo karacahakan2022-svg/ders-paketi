@@ -124,6 +124,20 @@ Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
 profile uydurur. Sonuç `jobs.result.suggestion`; profile yazılmaz, hoca formda alan alan seçip işler ve kaydeder.
 Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 
+## Kalite değerlendirme seti
+
+`server/evals/`: dokuz alandan (denizcilik, lojistik, turizm, işletme, hukuk, mühendislik, sağlık, iktisat, eğitim) örnek ders; her birinde ders profili, bir kaynak notu, değerlendirilecek haftalar ve dördünde vize. Toplam 13 hafta, 4 sınav.
+
+```bash
+cd server
+LLM_FAKE=1 DATABASE_URL=<deneme veritabanı> python -m evals.run          # boru hattı, ücretsiz
+DATABASE_URL=<deneme veritabanı> python -m evals.run                      # gerçek model, ~12-18 $
+python -m evals.run --only isl301,ikt101 --no-exam                         # alt küme (tabanla karşılaştırılmaz)
+python -m evals.run --save-baseline                                        # bu koşuyu taban yap
+```
+
+Ölçütler (`evals/run.py` RULES): hafta başarı oranı, hafta başına kalan denetim bulgusu ve doğrulanacak olgu, olguların kaynakta bulunma oranı, yasak kalıp sayısı, 30 kelimeyi aşan cümle oranı, etiketli PDF oranı, sınav başarı oranı, kör çözüm doğru oranı, incelenecek soru, zorluk hedefinden sapma, hafta başına gider. Koşu `evals/out/<zaman>/report.md` ve `report.json` yazar; bir ölçüt tabandan (`baseline.json`, sahte modelde `baseline_fake.json`) toleransın ötesinde kötüleşirse çıkış kodu 1'dir. Komut ya da model değişikliğinden önce ve sonra koşulur. Gerçek model tabanı ilk anahtarlı koşuda `--save-baseline` ile yazılır.
+
 ## Haftanın kaynakları ve yüzdeleri
 
 Hazırla panelinde "Bu haftanın kaynakları" listesi (`app/kaynak_plani.py`, `web/src/components/WeekSources.tsx`):

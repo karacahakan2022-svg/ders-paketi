@@ -1,0 +1,26 @@
+{
+ "slug": "dhk302",
+ "field": "Hukuk",
+ "code": "DHK 302",
+ "name_tr": "Deniz Hukuku",
+ "name_en": "Maritime Law",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Gemi sicili ve bayrak",
+    "topic_en": "Ship registry and flag"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1
+ ],
+ "exam": null,
+ "source": {
+  "filename": "dhk302_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "6102 sayılı Türk Ticaret Kanunu gemiyi, tahsis edildiği amaç suyda hareket etmesini gerektiren ve kendiliğinden yüzebilen her araç olarak tanımlar. Türk Uluslararası Gemi Sicili 4490 sayılı Kanun ile 1999 yılında kurulmuştur. Gemi sicili kayıtları liman başkanlıkları tarafından tutulur. Bayrak devleti gemi üzerinde yargı ve denetim yetkisine sahiptir."
+ }
+}

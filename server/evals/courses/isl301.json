@@ -1,0 +1,41 @@
+{
+ "slug": "isl301",
+ "field": "İşletme",
+ "code": "ISL 301",
+ "name_tr": "İşletme Finansmanı",
+ "name_en": "Corporate Finance",
+ "term": "2027 Bahar",
+ "profile": {
+  "weeks": [
+   {
+    "week": 1,
+    "topic_tr": "Paranın zaman değeri",
+    "topic_en": "Time value of money"
+   },
+   {
+    "week": 2,
+    "topic_tr": "Net bugünkü değer ile yatırım kararı",
+    "topic_en": "Investment decision with net present value"
+   }
+  ]
+ },
+ "eval_weeks": [
+  1,
+  2
+ ],
+ "exam": {
+  "exam": "V",
+  "weeks": [
+   1,
+   2
+  ],
+  "questions": 8,
+  "open_questions": 1,
+  "difficulty": "dengeli"
+ },
+ "source": {
+  "filename": "isl301_kaynak_notu.txt",
+  "kind": "diger",
+  "text": "Bugünkü değer gelecekteki bir tutarın iskonto oranıyla bugüne indirgenmiş hâlidir: BD = GD / (1 + r)^n. Yüzde 10 iskonto oranıyla iki yıl sonra alınacak 121.000 TL'nin bugünkü değeri 100.000 TL'dir. Net bugünkü değer yatırımın nakit girişlerinin bugünkü değerinden ilk yatırım tutarının çıkarılmasıyla bulunur. Net bugünkü değeri sıfırdan büyük yatırım kabul edilir."
+ }
+}
