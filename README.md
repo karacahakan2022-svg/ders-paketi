@@ -80,6 +80,14 @@ ve `<önek>_<Vize|Final>_QTI21.zip` (IMS QTI 2.1 + içerik paketi; Canvas, Black
 Sorular A kitapçığının sırasıyla, öğrencinin sınav dilinde aktarılır; seçenekleri LMS karıştırır. Puanlar: yazılıların puanı 100'den düşülür,
 kalan çoktan seçmelilere eşit bölünür. Her soruya hafta, ÖÇ ve Bloom etiketi eklenir.
 
+## Olguların kaynakları ve yapay zekâ beyanı
+
+Hafta yazıldıktan sonra `server/app/olgular.py` Sonnet ile sayfalardaki her olguyu (rakam, tarih, eşik, özel ad) çıkarır:
+sayfa no, cümle, kaynak dosya, sayfa aralığı, kaynaktan aynen alıntı. Alıntının kaynak metninde geçip geçmediği kodda denetlenir
+(`quote_found`). Kayıt `week_facts` tablosunda (migration 0012). Uç noktalar: `GET /api/courses/{id}/weeks/{w}/facts`,
+`POST .../facts/approve` (gövde boşsa kaynağında bulunan bütün bekleyen olgular onaylanır), `PATCH /api/facts/{id}` (bekliyor/onaylandi/isaretli).
+Profilde `ai_statement` (varsayılan açık) anlatım notunun sonuna "Bu materyal Ders Paketi yardımıyla hazırlandı ve öğretim elemanınca gözden geçirildi." cümlesini ekler.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.

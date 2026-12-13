@@ -4,6 +4,7 @@ LLM_FAKE=1 ile model çağrılmaz; testler ve yerel denemeler araç kutusundaki 
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -90,6 +91,8 @@ def _fake(task: str, user: str) -> str:
     week = int(re.search(r"HAFTA_NO:\s*(\d+)", user).group(1)) if re.search(r"HAFTA_NO:\s*(\d+)", user) else 1
     if task == "video_pick":
         return "1"
+    if task == "facts":
+        return _fake_facts(user)
     if task == "exam_fix":
         return "[]"
     if task == "exam_open":
@@ -108,6 +111,22 @@ def _fake(task: str, user: str) -> str:
     # ilk içerik sayfasına kaynak satırı (sayfa altı kaynak seçeneğini sınamak için)
     src = re.sub(r"^(num: .+)$", r"\1\nsource: " + ("TÜİK (2025)" if task in ("tr", "fix_tr") else "TurkStat (2025)"), src, count=1, flags=re.M)
     return src
+
+
+def _fake_facts(user: str) -> str:
+    """Rakam içeren ilk dört madde; ilki kaynağın ilk cümlesine dayanır, ikincisi uydurma alıntı, gerisi kaynaksız."""
+    m = re.search(r"^=== KAYNAK: (.+?) \(tür:.*?===\n(?:\[[^\]]*\]\n)?(.+)$", user, flags=re.M)
+    src, quote = (m.group(1), m.group(2).strip()[:160]) if m else ("", "")
+    claims = [x.strip()[2:] for x in re.findall(r"^\s*- .*\d.*$", user.split("<kaynaklar>")[0], flags=re.M)][:4]
+    out = []
+    for i, c in enumerate(claims):
+        if i == 0 and src:
+            out.append({"slide": "1.1", "claim": c, "source": src, "pages": "s. 1", "quote": quote})
+        elif i == 1 and src:
+            out.append({"slide": "1.2", "claim": c, "source": src, "pages": "s. 2", "quote": "bu cümle kaynakta hiç geçmiyor ve uydurmadır"})
+        else:
+            out.append({"slide": "1.3", "claim": c, "source": "", "pages": "", "quote": ""})
+    return json.dumps(out, ensure_ascii=False)
 
 
 def _fake_exam(user: str) -> str:

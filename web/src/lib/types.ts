@@ -77,6 +77,7 @@ export type Profile = {
   density?: 'oto' | 'az' | 'orta' | 'cok'
   slides_per_week?: 'oto' | number
   refs_placement?: 'oto' | 'gizli' | 'sayfa_alti' | 'son_sayfa'
+  ai_statement?: boolean
   institution_id?: string | null
   faculty_id?: string | null
   department_id?: string | null
@@ -162,7 +163,13 @@ export type WeekDraft = {
   to_verify: string[]
   created_at: string
   outputs: OutputFile[]
+  facts?: FactCounts | null
 }
+
+export type FactCounts = { total: number; sourced: number; unverified: number; unsourced: number; approved: number; flagged: number }
+export type FactStatus = 'bekliyor' | 'onaylandi' | 'isaretli'
+export type WeekFact = { id: string; ord: number; slide: string; claim: string; source_name: string; pages: string; quote: string; quote_found: boolean; status: FactStatus; decided_at: string | null }
+export type WeekFacts = { draft_id: string; version: number; facts: WeekFact[]; counts: FactCounts }
 
 export type WeekJob = { id: string; week: number; status: Job['status']; step: string; error: string | null; created_at: string; finished_at: string | null }
 

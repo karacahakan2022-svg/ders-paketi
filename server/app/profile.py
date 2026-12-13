@@ -82,6 +82,8 @@ class CourseProfile(BaseModel):
     slides_per_week: Literal["oto"] | Annotated[int, Field(ge=4, le=40)] = "oto"
     # Kaynakların sunumdaki yeri; anlatım notunda her durumda yazılır (Hakan, 2026-12-13)
     refs_placement: Literal["oto", "gizli", "sayfa_alti", "son_sayfa"] = "oto"
+    # Anlatım notu ve syllabus sonunda yapay zekâ kullanım beyanı; varsayılan açık
+    ai_statement: bool = True
 
 
 def resolve_settings(p: CourseProfile, name_en: str = "") -> dict:

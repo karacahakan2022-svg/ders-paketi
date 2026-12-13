@@ -18,7 +18,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from . import db, formats, llm, prompts
+from . import db, formats, llm, olgular, prompts
 from .config import TOOLKIT_DIR
 from .profile import CourseProfile, resolve_settings
 from .storage import storage
@@ -313,9 +313,14 @@ def produce(job: dict, step) -> dict:
                 step(f"Düzeltiliyor ({'Türkçe' if lang == 'tr' else 'İngilizce'}, {len(mine)} bulgu)")
                 md[lang] = clean_md(llm.write(prompts.SYSTEM, prompts.build_fix(md[lang], mine, lang, week), usage, f"fix_{lang}"))
 
+        step("Olguların kaynakları aranıyor")
+        facts = olgular.extract(md[first], sources, week, usage)
+
         step("Anlatım notu ve PDF hazırlanıyor")
         ws.run("build2/notes2.py", str(ws.dir / "json" / f"{first}.json"),
                str(ws.dir / "json" / "en.json") if len(langs) == 2 else "-", str(notes))
+        if profile.ai_statement:
+            olgular.add_statement(notes, langs)
         step("Konuya uygun video aranıyor")
         videos_used = add_videos(course, week, wp, layout, usage, pptx, accent)
         ws.run("build/finalize_meta.py", str(pptx), str(notes))
@@ -336,6 +341,8 @@ def produce(job: dict, step) -> dict:
         )
         assert row
         version = row["version"]
+        olgular.save(row["id"], course, week, facts)
+        fsum = olgular.summary(facts)
         outs = []
         for path, doc, fmt in ((pptx, "sunum", "pptx"), (pdf, "sunum", "pdf"), (notes, "anlatim_notu", "docx"), (notes_pdf, "anlatim_notu", "pdf")):
             fname = path.name.replace(f"_{layout}_", f"_{layout}_v{version}_") if version > 1 else path.name
@@ -351,14 +358,15 @@ def produce(job: dict, step) -> dict:
         pages = len([s for s in data[first]["slides"] if s["type"] != "refs"]) * len(langs)
         summary = f"{week}. hafta sürüm {version}: {pages} sayfa ({layout}), " + \
                   (f"{len(findings)} denetim bulgusu kaldı" if findings else "denetim temiz") + \
-                  (f", {len(verify)} olgu doğrulanmalı" if verify else "")
+                  (f", {len(verify)} olgu doğrulanmalı" if verify else "") + \
+                  (f"; {fsum['total']} olgunun {fsum['sourced']} tanesi kaynağında bulundu" if fsum["total"] else "")
         db.execute(
             "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
             (course["id"], course["owner_id"], instruction or f"{week}. haftayı üret", summary,
              Jsonb([o["filename"] for o in outs]), job["id"]),
         )
         return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
-                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used,
+                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "facts": fsum,
                 "outputs": outs, "usage": usage.as_dict()}
     finally:
         ws.close()

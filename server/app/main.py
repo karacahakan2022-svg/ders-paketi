@@ -787,6 +787,7 @@ def list_weeks(course_id: str, user: User = Depends(current_user)) -> list[dict]
         (course_id,),
     )
     outs = _outputs_of([d["id"] for d in drafts])
+    fc = _fact_counts([d["id"] for d in drafts])
     by_d = {d["week"]: d for d in drafts}
     by_j = {j["week"]: j for j in jobs}
     topics = {w["week"]: w for w in prof.get("weeks", [])}
@@ -795,7 +796,7 @@ def list_weeks(course_id: str, user: User = Depends(current_user)) -> list[dict]
     for w in range(1, min(n, 16) + 1):
         d = by_d.get(w)
         if d:
-            d = {**d, "outputs": outs.get(d["id"], [])}
+            d = {**d, "outputs": outs.get(d["id"], []), "facts": fc.get(d["id"])}
         res.append({
             "week": w,
             "topic_tr": topics.get(w, {}).get("topic_tr", ""),
@@ -818,6 +819,96 @@ def list_week_drafts(course_id: str, week: int, user: User = Depends(current_use
     )
     outs = _outputs_of([d["id"] for d in drafts])
     return [{**d, "outputs": outs.get(d["id"], [])} for d in drafts]
+
+
+# --- Olguların kaynakları ------------------------------------------------------------
+
+def _is_uuid(v: str) -> bool:
+    try:
+        uuid.UUID(v)
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
+def _fact_counts(draft_ids: list[str]) -> dict[str, dict]:
+    if not draft_ids:
+        return {}
+    rows = db.fetchall(
+        """select draft_id::text,
+                  count(*) as total,
+                  count(*) filter (where source_name <> '' and quote_found) as sourced,
+                  count(*) filter (where source_name <> '' and not quote_found) as unverified,
+                  count(*) filter (where source_name = '') as unsourced,
+                  count(*) filter (where status = 'onaylandi') as approved,
+                  count(*) filter (where status = 'isaretli') as flagged
+           from public.week_facts where draft_id = any(%s::uuid[]) group by draft_id""",
+        (draft_ids,),
+    )
+    return {r.pop("draft_id"): r for r in rows}
+
+
+def _latest_draft(course_id: str, week: int) -> dict:
+    d = db.fetchone(
+        "select id::text, version from public.week_drafts where course_id=%s and week=%s order by version desc limit 1",
+        (course_id, week))
+    if not d:
+        raise HTTPException(404, "Bu hafta henüz hazırlanmadı.")
+    return d
+
+
+def _facts_out(draft: dict) -> dict:
+    facts = db.fetchall(
+        """select id::text, ord, slide, claim, source_name, pages, quote, quote_found, status, decided_at
+           from public.week_facts where draft_id=%s order by ord""", (draft["id"],))
+    return {"draft_id": draft["id"], "version": draft["version"], "facts": facts,
+            "counts": _fact_counts([draft["id"]]).get(draft["id"]) or
+            {"total": 0, "sourced": 0, "unverified": 0, "unsourced": 0, "approved": 0, "flagged": 0}}
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/facts")
+def list_facts(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    _week_no(week)
+    return _facts_out(_latest_draft(course_id, week))
+
+
+class FactsApproveIn(BaseModel):
+    ids: list[str] | None = None      # boşsa: kaynağında bulunan ve bekleyen bütün olgular
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/facts/approve")
+def approve_facts(course_id: str, week: int, body: FactsApproveIn, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    _week_no(week)
+    d = _latest_draft(course_id, week)
+    if body.ids is None:
+        db.execute(
+            """update public.week_facts set status='onaylandi', decided_at=now()
+               where draft_id=%s and status='bekliyor' and source_name <> '' and quote_found""", (d["id"],))
+    else:
+        ids = [i for i in body.ids if _is_uuid(i)]
+        db.execute(
+            "update public.week_facts set status='onaylandi', decided_at=now() where draft_id=%s and id = any(%s::uuid[])",
+            (d["id"], ids))
+    return _facts_out(d)
+
+
+class FactStatusIn(BaseModel):
+    status: Literal["bekliyor", "onaylandi", "isaretli"]
+
+
+@app.patch("/api/facts/{fact_id}")
+def set_fact_status(fact_id: str, body: FactStatusIn, user: User = Depends(current_user)) -> dict:
+    if not _is_uuid(fact_id):
+        raise HTTPException(404, "Olgu bulunamadı.")
+    row = db.execute(
+        """update public.week_facts set status=%s, decided_at=case when %s::text='bekliyor' then null else now() end
+           where id=%s and owner_id=%s returning id::text, status, decided_at""",
+        (body.status, body.status, fact_id, user.id))
+    if not row:
+        raise HTTPException(404, "Olgu bulunamadı.")
+    return row
 
 
 @app.post("/api/courses/{course_id}/weeks/{week}/produce", status_code=201)
