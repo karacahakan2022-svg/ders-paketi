@@ -130,6 +130,8 @@ export type Source = {
   note: string
   status: string
   error: string | null
+  index_status: 'bekliyor' | 'isleniyor' | 'hazir' | 'hata'
+  chunk_count: number
   created_at: string
 }
 

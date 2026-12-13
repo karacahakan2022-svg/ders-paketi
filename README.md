@@ -96,3 +96,13 @@ Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan,
 
 - Pilotta (Bahar 2027) `render.yaml` API servisine `DEFAULT_PLAN=kurum` koyar; satışa geçince değiştirilir.
 - Hoca her hafta ve sınav sürümünün altında "elle ne kadar sürerdi" ve "düzeltmek ne kadar sürdü" bildirir (`time_feedback`, `POST /api/feedback`). Kazanılan süre Hesabım'da, bütün hocaların raporu `GET /api/admin/pilot`'ta. Migration `0007_pilot_olcum.sql`.
+
+## Kaynak indeksi (RAG, 1. adım)
+
+- Kaynak yüklenince metni çıkarılır ve `index_status='bekliyor'` olur. İşçi sıradaki üretimden önce kaynağı ~700 tokenlık parçalara böler (sayfa aralığı korunur) ve Postgres tam metin indeksine (Türkçe + İngilizce) yazar. Her kaynak bir kez indekslenir; toptan ön indeksleme yoktur. Eski kaynaklar işçi açılınca kendiliğinden indekslenir.
+- Haftalık üretimde haftanın konusu (profil + hocanın talimatı) ile arama yapılır; modele yalnız uyan parçalar ve haftaya işaretli kaynakların ilk parçaları gider (üst sınır 60.000 karakter; eski yol 160.000). İndeksi bitmemiş kaynak eski yolla, dosyanın başından eklenir.
+- Gömme (Voyage) + pgvector ile anlamsal arama sonraki adımdır; aynı `source_chunks` tablosuna sütun olarak eklenir.
+
+## Kurulum denetimi
+
+`GET /api/health?detay=1` kurulumun eksiklerini listeler (yalnız var/yok, değer göstermez): Supabase adresi ve gizli anahtarı, ön yüz adresi (CORS), yönetici e-postası, işçinin çalışıp çalışmadığı ve model anahtarının girilip girilmediği. İşçi 30 saniyede bir `worker_heartbeat` satırını günceller.

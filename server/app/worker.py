@@ -83,6 +83,11 @@ def claim() -> dict | None:
 
 
 def run_one() -> bool:
+    # Önce bekleyen kaynak indeksi: saniyeler sürer ve sonraki üretimin aynı kaynağı
+    # parça parça okumasını sağlar. Her kaynak bir kez, yüklendikten sonra indekslenir.
+    from . import rag
+    if rag.index_one():
+        return True
     job = claim()
     if not job:
         return False
@@ -123,6 +128,23 @@ def _user_message(e: Exception) -> str:
     return "Beklenmeyen bir hata oluştu; yeniden deneyin. Sürerse yöneticiye bildirin."
 
 
+def heartbeat() -> None:
+    """Kurulum denetimi için: işçinin çalıştığını ve model anahtarının girildiğini kaydeder (değer değil, var/yok)."""
+    import os
+    from .config import settings
+    info = {
+        "anthropic_key": bool(settings.anthropic_api_key),
+        "llm_fake": os.environ.get("LLM_FAKE") == "1",
+        "storage": settings.storage_backend,
+        "handlers": sorted(HANDLERS),
+    }
+    db.execute(
+        """insert into public.worker_heartbeat(id, seen_at, info) values (1, now(), %s)
+           on conflict (id) do update set seen_at=now(), info=excluded.info""",
+        (Jsonb(info),),
+    )
+
+
 def main() -> None:
     def _sig(*_):
         global _stop
@@ -134,8 +156,12 @@ def main() -> None:
     storage().ensure_bucket()
     log.info("işçi hazır; iş türleri: %s", ", ".join(sorted(HANDLERS)))
     idle = 1.0
+    last_beat = 0.0
     while not _stop:
         try:
+            if time.monotonic() - last_beat > 30:
+                heartbeat()
+                last_beat = time.monotonic()
             if run_one():
                 idle = 1.0
                 continue

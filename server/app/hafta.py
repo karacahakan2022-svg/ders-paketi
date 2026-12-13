@@ -190,18 +190,24 @@ def to_verify(data: dict | None) -> list[str]:
 
 # --- Kaynaklar ----------------------------------------------------------------------
 
-def gather_sources(course_id: str, week: int) -> tuple[str, list[str]]:
+def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, list[str]]:
+    """Haftanın kaynak metni. İndekslenmiş kaynaklardan yalnız konuya uyan parçalar gelir
+    (rag.search); indeksi henüz bitmemiş kaynaklar eski yolla, başından kesilerek eklenir."""
+    from . import rag
+    found, used_rag, indexed = rag.search(course_id, week, topic)
     rows = db.fetchall(
-        """select filename, kind, note, text_path, weeks from public.sources
+        """select id::text, filename, kind, note, text_path, weeks from public.sources
            where course_id=%s and status='hazir' and text_path is not null
              and (%s = any(weeks) or weeks = '{}')
            order by (%s = any(weeks)) desc, created_at""",
         (course_id, week, week),
     )
-    parts: list[str] = []
-    used: list[str] = []
-    budget = SOURCE_BUDGET
+    parts: list[str] = [found] if found else []
+    used: list[str] = list(used_rag)
+    budget = SOURCE_BUDGET - len(found)
     for r in rows:
+        if r["id"] in indexed:
+            continue
         if budget <= 2000:
             break
         try:
@@ -255,7 +261,9 @@ def produce(job: dict, step) -> dict:
     pdict = profile.model_dump()
     try:
         step("Kaynaklar okunuyor")
-        sources, used_sources = gather_sources(course["id"], week)
+        wp = next((w for w in profile.weeks if w.week == week), None)
+        topic = " ".join(x for x in [wp.topic_tr if wp else "", wp.topic_en if wp else "", instruction] if x)
+        sources, used_sources = gather_sources(course["id"], week, topic)
 
         md: dict[str, str] = {}
         if "tr" in langs:

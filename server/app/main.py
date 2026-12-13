@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import os
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Literal
@@ -45,9 +46,39 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-def health() -> dict:
+def health(detay: int = 0) -> dict:
+    """Render sağlık denetimi. ?detay=1 kurulumun eksiklerini gösterir (yalnız var/yok; değer göstermez)."""
     db.fetchone("select 1 as ok")
-    return {"ok": True}
+    if not detay:
+        return {"ok": True}
+    beat = db.fetchone("select extract(epoch from now() - seen_at)::int as age, info from public.worker_heartbeat where id=1")
+    idx = db.fetchone(
+        "select count(*) filter (where index_status in ('bekliyor','isleniyor')) as waiting, "
+        "count(*) filter (where index_status='hata') as failed from public.sources") or {}
+    checks = {
+        "veritabani": True,
+        "supabase_url": bool(settings.supabase_url),
+        "supabase_gizli_anahtar": bool(settings.supabase_secret_key) or settings.storage_backend == "local",
+        "on_yuz_adresi": bool(settings.allowed_origins),
+        "yonetici_epostasi": bool(settings.admin_emails),
+        "isci_calisiyor": bool(beat and beat["age"] < 180),
+        "model_anahtari": bool(beat and (beat["info"] or {}).get("anthropic_key")),
+    }
+    todo = {
+        "supabase_url": "Render > ders-paketi-api > Environment: SUPABASE_URL",
+        "supabase_gizli_anahtar": "Render > ders-paketi-api ve ders-paketi-isci > Environment: SUPABASE_SECRET_KEY",
+        "on_yuz_adresi": "Render > ders-paketi-api > Environment: ALLOWED_ORIGINS = https://ders-paketi.netlify.app",
+        "yonetici_epostasi": "Render > ders-paketi-api > Environment: ADMIN_EMAILS",
+        "isci_calisiyor": "Render > ders-paketi-isci servisi çalışmıyor ya da veritabanına bağlanamıyor (Logs)",
+        "model_anahtari": "Render > ders-paketi-isci > Environment: ANTHROPIC_API_KEY",
+    }
+    return {
+        "ok": all(checks.values()),
+        "denetim": checks,
+        "eksikler": [todo[k] for k, v in checks.items() if not v and k in todo],
+        "varsayilan_plan": os.environ.get("DEFAULT_PLAN", "tek"),
+        "kaynak_indeksi": {"bekleyen": idx.get("waiting", 0), "hatali": idx.get("failed", 0)},
+    }
 
 
 # --- Kullanıcı ---------------------------------------------------------------
@@ -539,7 +570,7 @@ def _parse_weeks(s: str) -> list[int]:
 def list_sources(course_id: str, user: User = Depends(current_user)) -> list[dict]:
     _own_course(course_id, user)
     return db.fetchall(
-        """select id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, created_at
+        """select id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, index_status, chunk_count, created_at
            from public.sources where course_id=%s order by created_at""",
         (course_id,),
     )
@@ -595,7 +626,7 @@ async def upload_source(
         """
         insert into public.sources(id, course_id, owner_id, filename, mime, size_bytes, storage_path, text_path, page_count, weeks, kind, note, status)
         values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'hazir')
-        returning id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, created_at
+        returning id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, index_status, chunk_count, created_at
         """,
         (sid, course_id, user.id, filename, mime, len(data), path, text_path, ex.pages, week_list, kind, note.strip()[:500]),
     )
@@ -622,7 +653,7 @@ def patch_source(source_id: str, body: SourcePatch, user: User = Depends(current
     note = body.note.strip()[:500] if body.note is not None else row["note"]
     out = db.execute(
         """update public.sources set weeks=%s, kind=%s, note=%s where id=%s
-           returning id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, created_at""",
+           returning id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, index_status, chunk_count, created_at""",
         (weeks, kind, note, source_id),
     ) or {}
     if "bilgi_paketi" in (kind, row["kind"]):
