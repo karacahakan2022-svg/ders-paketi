@@ -50,6 +50,13 @@ def test_distribute():
     assert sum(distribute([f"{i:02d}" for i in range(1, 15)], 20).values()) == 20
 
 
+def _doc_text(fname):
+    p = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == fname and "sinavlar" in dp),
+            key=os.path.getmtime)
+    d_ = docx.Document(p)
+    return "\n".join(x.text for x in d_.paragraphs) + "\n" + "\n".join(c.text for t in d_.tables for r in t.rows for c in r.cells)
+
+
 def test_exam_flow(client):
     cid = _piri_reis_course(client)
     # haftalar hazırlanmadan sınav hazırlanamaz
@@ -72,12 +79,23 @@ def test_exam_flow(client):
     assert v["job"]["status"] == "bitti", v["job"]
     d = v["draft"]
     assert d["version"] == 1
-    names = sorted(o["filename"] for o in d["outputs"] if o["fmt"] == "docx")
+    names = sorted(o["filename"] for o in d["outputs"] if o["fmt"] == "docx" and o["doc"] != "kapsam_tablosu")
     # öğrenci kitapçığı yalnız sınav dilinde (EN), cevaplı nüshalar iki dilde
     assert names == ["LOJ400_Midterm_Booklet_A_EN.docx", "LOJ400_Midterm_Booklet_A_EN_Answer_Key.docx",
                      "LOJ400_Midterm_Booklet_B_EN.docx", "LOJ400_Midterm_Booklet_B_EN_Answer_Key.docx",
                      "LOJ400_Vize_Kitapcik_A_TR_Cevapli.docx", "LOJ400_Vize_Kitapcik_B_TR_Cevapli.docx"]
-    assert len([o for o in d["outputs"] if o["fmt"] == "pdf"]) == 6
+    assert len([o for o in d["outputs"] if o["fmt"] == "pdf" and o["doc"] != "kapsam_tablosu"]) == 6
+    # sınav planı: öğrenme çıktısı x Bloom tablosu, A kitapçığı numaralarıyla
+    plan = [o for o in d["outputs"] if o["doc"] == "kapsam_tablosu"]
+    assert sorted(o["filename"] for o in plan) == ["LOJ400_Vize_Sinav_Plani.docx", "LOJ400_Vize_Sinav_Plani.pdf"]
+    cov = d["coverage"]
+    assert cov["total"] == 8 and sum(cov["bloom_totals"].values()) == 8
+    assert sorted(q["no"] for q in cov["questions"]) == sorted(str(i) for i in range(1, 9))
+    assert [q["week"] for q in cov["questions"]] == ["01", "01", "02", "02", "03", "03", "04", "04"]
+    assert cov["bloom_totals"]["analiz"] == 2 and cov["bloom_totals"]["hatirlama"] == 0
+    assert all(set(r["cells"]) == {"hatirlama", "anlama", "uygulama", "analiz", "degerlendirme", "yaratma"} for r in cov["rows"])
+    plan_text = _doc_text("LOJ400_Vize_Sinav_Plani.docx")
+    assert "Bloom" in plan_text and "Uygulama" in plan_text and "A kitapçığına" in plan_text
     # Piri Reis İİBF: resmî sınav kapağı (FR.İBF.16) öğrenci kitapçığında, süre 45 dakika, 8 soru
     stu = next(o for o in d["outputs"] if o["filename"] == "LOJ400_Midterm_Booklet_A_EN.docx")
     path = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == stu["filename"] and "sinavlar" in dp),
@@ -92,11 +110,6 @@ def test_exam_flow(client):
     assert any(x["summary"].startswith("Vize sürüm 1: 8 çoktan seçmeli soru") for x in dec)
 
     # yazılı sorular: karma (8 + 2) ve yalnız yazılı (0 + 3)
-    def _doc_text(fname):
-        p = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == fname and "sinavlar" in dp),
-                key=os.path.getmtime)
-        d_ = docx.Document(p)
-        return "\n".join(x.text for x in d_.paragraphs) + "\n" + "\n".join(c.text for t in d_.tables for r in t.rows for c in r.cells)
 
     assert client.post(f"/api/courses/{cid}/exams/F/produce", json={"questions": 0, "open_questions": 0}, headers=h("tok-pr")).status_code == 422
     assert client.post(f"/api/courses/{cid}/exams/F/produce", json={"open_questions": 11}, headers=h("tok-pr")).status_code == 422

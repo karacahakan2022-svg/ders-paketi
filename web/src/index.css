@@ -346,3 +346,13 @@ html { scroll-behavior: smooth; }
 @media (max-width: 640px) { .wv { margin-left: 0; } .wv-list li { grid-template-columns: 72px 1fr; } .wv-list li button { grid-column: 2; justify-self: start; } .wv-list img { width: 72px; height: 40px; } }
 .wv-thumb { display: block; width: 96px; height: 54px; border-radius: 4px; background: #e9edf2; overflow: hidden; }
 @media (max-width: 640px) { .wv-thumb { width: 72px; height: 40px; } }
+
+/* Sınav planı */
+.cov-scroll { overflow-x: auto; }
+.cov-table { border-collapse: collapse; font-size: 0.8125rem; min-width: 40rem; width: 100%; }
+.cov-table th, .cov-table td { border-bottom: 1px solid var(--line, #d9dee4); padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; }
+.cov-table thead th { font-weight: 600; white-space: nowrap; }
+.cov-table tbody th { font-weight: 400; max-width: 22rem; }
+.cov-table tfoot th, .cov-table tfoot td { font-weight: 600; border-bottom: 0; }
+.cov-table .num { text-align: right; }
+.cov-table .cov-empty th strong { color: var(--danger, #a4262c); }

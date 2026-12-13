@@ -18,7 +18,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from . import db, formats, llm
+from . import db, formats, kapsam, llm
 from . import sinav_prompts as sp
 from .config import TOOLKIT_DIR
 from .hafta import MIME, ProduceError, Workspace, file_prefix, toolkit_config
@@ -183,7 +183,8 @@ def normalize(item: dict, langs: list[str]) -> dict:
             it[f"{f}_{src}"] = it[f"{f}_{other}"]
         if not it.get(f"{f}_{other}"):     # tek dilli derste betiğin beklediği öbür dil alanları aynı metinle dolar
             it[f"{f}_{other}"] = it.get(f"{f}_{src}")
-    it["oc"] = it.get("oc") or "ÖÇ1"
+    it["oc"] = kapsam.norm_oc(it.get("oc"))
+    it["bloom"] = kapsam.norm_bloom(it.get("bloom"))
     it["numeric"] = bool(it.get("numeric"))
     return it
 
@@ -290,7 +291,8 @@ def normalize_open(item: dict, langs: list[str], points: float) -> dict:
         it["lines"] = max(4, min(14, int(it.get("lines") or 8)))
     except (TypeError, ValueError):
         it["lines"] = 8
-    it["oc"] = it.get("oc") or "ÖÇ1"
+    it["oc"] = kapsam.norm_oc(it.get("oc"))
+    it["bloom"] = kapsam.norm_bloom(it.get("bloom"), "analiz")
     return it
 
 
@@ -505,10 +507,32 @@ def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind
                 )
                 outs.append(o)
         name = "Vize" if exam == "V" else "Final"
+        step("Sınav planı hazırlanıyor")
+        cov = kapsam.coverage([o.tr or o.en for o in profile.learning_outcomes], items, opens, st["weeks"])
+        plan_lang = "tr" if "tr" in langs else "en"
+        plan_name = f"{prefix}_{'Vize' if exam == 'V' else 'Final'}{'' if version == 1 else f'_v{version}'}_Sinav_Plani.docx"
+        plan_docx = ws.dir / "out" / plan_name
+        kapsam.write_docx(
+            cov,
+            (f"{course['code']} {name} sınav planı" if plan_lang == "tr" else f"{course['code']} {'Midterm' if exam == 'V' else 'Final'} exam blueprint"),
+            (f"{course['name_tr']} · {_range_txt(st['weeks'], True)} · öğrenme çıktısı ve Bloom düzeyine göre sorular"
+             if plan_lang == "tr" else f"{course.get('name_en') or course['name_tr']} · questions by learning outcome and Bloom level"),
+            plan_docx, plan_lang, author=(owner or {}).get("full_name", ""))
+        ws.run("build/finalize_meta.py", str(plan_docx))
+        plan_pdf = ws.soffice_pdf(plan_docx)
+        for path, fmt in ((plan_docx, "docx"), (plan_pdf, "pdf")):
+            skey = f"{course['owner_id']}/{course['id']}/sinavlar/{exam}/v{version}/{path.name}"
+            data = path.read_bytes()
+            storage().put(skey, data, MIME[fmt])
+            outs.append(db.execute(
+                """insert into public.outputs(course_id, owner_id, exam_draft_id, doc, fmt, filename, storage_path, size_bytes, variant)
+                   values (%s,%s,%s,'kapsam_tablosu',%s,%s,%s,%s,%s) returning id::text, doc, fmt, filename, size_bytes, variant""",
+                (course["id"], course["owner_id"], row["id"], fmt, path.name, skey, len(data), plan_lang.upper())))
         mix = " + ".join(filter(None, [f"{len(items)} çoktan seçmeli" if items else "", f"{len(opens)} yazılı" if opens else ""]))
         summary = (f"{name} sürüm {version}: {mix} soru, {_range_txt(st['weeks'], True)}"
                    + (f"; kör çözüm {len(items) - len(first_blind)}/{len(items)} doğru" if items else "")
-                   + (f", {len(blind)} soru incelenmeli" if blind else ""))
+                   + (f", {len(blind)} soru incelenmeli" if blind else "")
+                   + (f"; sınav planı uyarısı: {' '.join(cov['warnings'])}" if cov["warnings"] else ""))
         db.execute(
             "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
             (course["id"], course["owner_id"], instruction or f"{name} sınavını hazırla", summary,
@@ -516,6 +540,6 @@ def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind
         )
         return {"exam": exam, "draft_id": row["id"], "version": version, "questions": len(items), "settings": st,
                 "blind_first_correct": len(items) - len(first_blind), "flagged": len(blind), "findings": findings,
-                "outputs": outs, "usage": usage.as_dict()}
+                "outputs": outs, "coverage": cov, "usage": usage.as_dict()}
     finally:
         ws.close()

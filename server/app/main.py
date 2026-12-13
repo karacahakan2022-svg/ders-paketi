@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db, formats, kota, seed
+from . import db, formats, kapsam, kota, seed
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
@@ -1004,7 +1004,7 @@ def list_exams(course_id: str, user: User = Depends(current_user)) -> dict:
     prof = CourseProfile.model_validate(course["profile"])
     drafted = _drafted_weeks(course_id)
     drafts = db.fetchall(
-        """select distinct on (exam) id::text, exam, version, settings, blind, findings, open_items, created_at
+        """select distinct on (exam) id::text, exam, version, settings, blind, findings, items, open_items, created_at
            from public.exam_drafts where course_id=%s order by exam, version desc""",
         (course_id,),
     )
@@ -1026,7 +1026,10 @@ def list_exams(course_id: str, user: User = Depends(current_user)) -> dict:
     for ex in ("V", "F"):
         d = next((x for x in drafts if x["exam"] == ex), None)
         if d:
-            d = {**d, "outputs": outs.get(d["id"], [])}
+            items = d.pop("items") or []
+            cov = kapsam.coverage([o.tr or o.en for o in prof.learning_outcomes], items, d.get("open_items") or [],
+                                  (d.get("settings") or {}).get("weeks") or [])
+            d = {**d, "outputs": outs.get(d["id"], []), "coverage": cov}
         res["exams"].append({"exam": ex, "defaults": exam_defaults(prof, ex, drafted), "draft": d,
                              "job": next((j for j in jobs if j["exam"] == ex), None)})
     return res

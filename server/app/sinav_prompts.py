@@ -16,12 +16,13 @@ SORU KURALLARI
 - Sayısal seçenekli soruda "numeric": true; dört seçenek de sayı içerir ve biri doğru hesaptır.
 - key_terms: sorunun dayandığı sayfada AYNEN geçen iki-üç terim ya da rakam, noktalı virgülle ayrılmış.
 - why: doğru cevabın gerekçesi, sayfadaki kurala dayanarak, tek-iki cümle; hesap varsa adımlarıyla.
-- oc: dersin öğrenme çıktısı ("ÖÇ1", "ÖÇ2"...); profilde yoksa haftanın konusuna göre ÖÇ1-ÖÇ5 arasında tutarlı ver.
+- oc: dersin öğrenme çıktısı ("ÖÇ1", "ÖÇ2"...); profilde yoksa haftanın konusuna göre ÖÇ1-ÖÇ5 arasında tutarlı ver. Sınav bütün öğrenme çıktılarını kapsamaya çalışır.
+- bloom: sorunun ölçtüğü Bloom düzeyi: "hatirlama", "anlama", "uygulama", "analiz", "degerlendirme" ya da "yaratma". Hatırlama soruların en çok dörtte biri; sorular uygulama ve analiz ağırlıklı olur.
 - Aynı bilgi iki soruda sorulmaz. Haftaya düşen soru sayısına uyulur; sorular haftanın farklı sayfalarına yayılır.
 - Türkçe metin akademik ve sade; soru işareti yalnız kökün sonunda. İngilizce metin aynı olguları ve rakamları taşır (1,500 / 2.66 biçimi), İngiliz yazımı.
 
 YANIT: Yalnız JSON dizisi yaz, kod çiti ya da açıklama yok. Her eleman:
-{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "numeric": false,
+{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "uygulama", "numeric": false,
  "key_terms_tr": "...", "stem_tr": "...", "options_tr": ["doğru", "çeldirici", "çeldirici", "çeldirici"], "why_tr": "...",
  "key_terms_en": "...", "stem_en": "...", "options_en": ["correct", "...", "...", "..."], "why_en": "..."}
 İstenen dillerden biri yoksa o dilin alanlarını yazma.
@@ -94,11 +95,12 @@ SORU KURALLARI
 - rubric: 2-5 ölçüt. Her ölçüt gözlenebilir bir şeyi tarif eder ("iki nedeni doğru adlandırır", "hesabı doğru tabanla yapar") ve weight alır; weight toplamı 100.
 - lines: öğrenciye bırakılacak satır sayısı (4-14).
 - oc: dersin öğrenme çıktısı ("ÖÇ1"...). key_terms: sayfada AYNEN geçen iki-üç terim, noktalı virgülle.
+- bloom: "anlama", "uygulama", "analiz", "degerlendirme" ya da "yaratma"; yazılı sorular hatırlama düzeyinde kalmaz.
 - Aynı bilgi iki soruda sorulmaz; çoktan seçmeli sorularla aynı kural sorulmaz. Haftaya düşen soru sayısına uyulur.
 - Türkçe akademik ve sade; İngilizce metin aynı olguları ve rakamları taşır, İngiliz yazımı.
 
 YANIT: Yalnız JSON dizisi, kod çiti ya da açıklama yok. Her eleman:
-{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "lines": 8, "key_terms_tr": "...",
+{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "analiz", "lines": 8, "key_terms_tr": "...",
  "stem_tr": "...", "answer_tr": "...", "stem_en": "...", "answer_en": "...",
  "rubric": [{"tr": "...", "en": "...", "weight": 40}, {"tr": "...", "en": "...", "weight": 60}]}
 İstenen dillerden biri yoksa o dilin alanlarını yazma.
