@@ -29,6 +29,33 @@ def test_me_and_admin(client):
     assert r.json()["full_name"] == "Hakan Karaca"
 
 
+def test_universities(client):
+    from app.auth import institution_domain
+    assert institution_domain("a@ornek.edu.tr") == "ornek.edu.tr"
+    assert institution_domain("a@iibf.ornek.edu.tr") == "ornek.edu.tr"
+    assert institution_domain("a@ogr.ornek.edu.tr") is None
+    assert institution_domain("a@gmail.com") is None
+    # öğrenci ve kurum dışı adres giremez
+    assert client.get("/api/me", headers=h("tok-ogr")).status_code == 403
+    assert client.get("/api/me", headers=h("tok-gmail")).status_code == 403
+    # aynı üniversitenin iki hocası aynı kurum kaydını görür; adı ilk yazan koyar
+    a = client.get("/api/me", headers=h("tok-a")).json()["institution"]
+    b = client.get("/api/me", headers=h("tok-b")).json()["institution"]
+    assert a["id"] == b["id"] and a["domain"] == "example.edu.tr" and a["name"] == ""
+    body = {"full_name": "Hoca B", "faculty": "İktisadi ve İdari Bilimler Fakültesi", "department": "İşletme",
+            "institution_name": "Örnek Üniversitesi"}
+    r = client.put("/api/me", headers=h("tok-b"), json=body).json()
+    assert r["institution"]["name"] == "Örnek Üniversitesi" and r["department"] == "İşletme"
+    r = client.put("/api/me", headers=h("tok-c"), json={"full_name": "Hoca C", "institution_name": "Başka Üniversitesi"}).json()
+    assert r["institution"]["domain"] == "baska.edu.tr" and r["institution"]["name"] == "Başka Üniversitesi"
+    # tok-c, Örnek Üniversitesi'nin adını değiştiremez; tok-a yönetici olduğu için değiştirebilir
+    assert client.get("/api/me", headers=h("tok-a")).json()["institution"]["can_rename"] is True
+    # ders açılınca fakülte ve bölüm hocanın hesabından gelir
+    c = client.post("/api/courses", headers=h("tok-b"), json={"code": "ISL301", "name_tr": "İşletme Finansmanı"}).json()
+    assert c["profile"]["dept_tr"] == "İşletme" and c["profile"]["faculty_tr"].startswith("İktisadi")
+    assert client.delete(f"/api/courses/{c['id']}", headers=h("tok-b")).status_code in (200, 204)
+
+
 def test_course_crud_and_missing(client):
     r = client.post("/api/courses", headers=h(), json={"code": "diy406", "name_tr": "Deneme Dersi", "term": "2027 Bahar"})
     assert r.status_code == 201, r.text

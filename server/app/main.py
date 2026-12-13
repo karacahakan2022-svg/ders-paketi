@@ -54,20 +54,63 @@ def health() -> dict:
 class MeUpdate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     title: str = Field(default="", max_length=60)
+    faculty: str = Field(default="", max_length=160)
+    department: str = Field(default="", max_length=160)
+    institution_name: str = Field(default="", max_length=160)
+    institution_name_en: str = Field(default="", max_length=160)
+
+
+def _me(uid: str) -> dict:
+    row = db.fetchone(
+        """
+        select u.id::text, u.email, u.full_name, u.title, u.is_admin, u.faculty, u.department,
+               i.id::text as inst_id, i.email_domain, i.name as inst_name, i.name_en as inst_name_en,
+               i.created_by::text as inst_created_by
+        from public.app_users u left join public.institutions i on i.id = u.institution_id
+        where u.id=%s
+        """,
+        (uid,),
+    )
+    if not row:
+        return {}
+    inst = None
+    if row["inst_id"]:
+        inst = {
+            "id": row["inst_id"],
+            "domain": row["email_domain"],
+            "name": row["inst_name"],
+            "name_en": row["inst_name_en"],
+            # Adı boşsa ilk gelen yazar; sonra yalnız adı yazan kişi ya da yönetici değiştirir.
+            "can_rename": not row["inst_name"] or row["inst_created_by"] == row["id"] or row["is_admin"],
+        }
+    return {
+        "id": row["id"], "email": row["email"], "full_name": row["full_name"], "title": row["title"],
+        "is_admin": row["is_admin"], "faculty": row["faculty"], "department": row["department"],
+        "institution": inst,
+    }
 
 
 @app.get("/api/me")
 def me(user: User = Depends(current_user)) -> dict:
-    row = db.fetchone("select id::text, email, full_name, title, is_admin from public.app_users where id=%s", (user.id,))
-    return row or {}
+    return _me(user.id)
 
 
 @app.put("/api/me")
 def update_me(body: MeUpdate, user: User = Depends(current_user)) -> dict:
-    return db.execute(
-        "update public.app_users set full_name=%s, title=%s where id=%s returning id::text, email, full_name, title, is_admin",
-        (body.full_name.strip(), body.title.strip(), user.id),
-    ) or {}
+    db.execute(
+        "update public.app_users set full_name=%s, title=%s, faculty=%s, department=%s where id=%s",
+        (body.full_name.strip(), body.title.strip(), body.faculty.strip(), body.department.strip(), user.id),
+    )
+    cur = _me(user.id)
+    inst = cur.get("institution")
+    name = body.institution_name.strip()
+    if inst and name and inst["can_rename"] and (name != inst["name"] or body.institution_name_en.strip() != inst["name_en"]):
+        db.execute(
+            "update public.institutions set name=%s, name_en=%s, created_by=coalesce(created_by, %s) where id=%s",
+            (name, body.institution_name_en.strip(), user.id, inst["id"]),
+        )
+        cur = _me(user.id)
+    return cur
 
 
 # --- Dersler -------------------------------------------------------------------
@@ -126,10 +169,12 @@ def create_course(body: CourseIn, user: User = Depends(current_user)) -> dict:
     prof = body.profile
     if not prof.weeks:
         prof.weeks = [WeekPlan(week=i) for i in range(1, 15)]
-    if not prof.instructor:
-        u = db.fetchone("select full_name, title from public.app_users where id=%s", (user.id,))
-        if u and u["full_name"]:
+    u = db.fetchone("select full_name, title, faculty, department from public.app_users where id=%s", (user.id,))
+    if u:
+        if not prof.instructor and u["full_name"]:
             prof.instructor = " ".join(x for x in [u.get("title") or "", u["full_name"]] if x).strip()
+        prof.faculty_tr = prof.faculty_tr or u["faculty"]
+        prof.dept_tr = prof.dept_tr or u["department"]
     row = db.execute(
         """
         insert into public.courses(owner_id, code, name_tr, name_en, term, profile)

@@ -1,4 +1,22 @@
-export type Me = { id: string; email: string; full_name: string | null; title: string | null; is_admin: boolean }
+export type Institution = { id: string; domain: string; name: string; name_en: string; can_rename: boolean }
+export type Me = {
+  id: string
+  email: string
+  full_name: string | null
+  title: string | null
+  is_admin: boolean
+  faculty: string
+  department: string
+  institution: Institution | null
+}
+export type MeUpdate = {
+  full_name: string
+  title: string
+  faculty: string
+  department: string
+  institution_name: string
+  institution_name_en: string
+}
 
 export type LearningOutcome = { tr: string; en: string }
 export type WeekPlan = { week: number; topic_tr: string; topic_en: string; note: string }

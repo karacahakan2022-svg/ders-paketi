@@ -43,19 +43,59 @@ def _verify_token(token: str) -> dict:
     return data
 
 
+_STUDENT_LABELS = {"ogr", "ogrenci", "std", "stu", "student", "students"}
+
+
+def institution_domain(email: str) -> str | None:
+    """Öğretim elemanının e-postasından kurum alan adını çıkarır; izin yoksa None.
+
+    hoca@iibf.ornek.edu.tr -> ornek.edu.tr. Öğrenci alt alan adları (ogr., ogrenci., ...) reddedilir.
+    """
+    domain = email.rsplit("@", 1)[-1].strip().lower() if "@" in email else ""
+    labels = [x for x in domain.split(".") if x]
+    if len(labels) < 2:
+        return None
+    suffixes = settings.allowed_email_domains
+    if not suffixes:
+        base_len = 2
+    else:
+        match = next((sfx for sfx in sorted(suffixes, key=len, reverse=True)
+                      if domain == sfx or domain.endswith("." + sfx)), None)
+        if match is None:
+            return None
+        base_len = len(match.split(".")) + (0 if domain == match else 1)
+    if any(x in _STUDENT_LABELS for x in labels[: len(labels) - base_len]):
+        return None
+    return ".".join(labels[-base_len:])
+
+
 def ensure_user(uid: str, email: str, full_name: str | None) -> User:
+    email = email.strip()
     is_admin = email.lower() in settings.admin_emails
+    domain = institution_domain(email)
+    if domain is None and not is_admin:
+        raise HTTPException(
+            403,
+            "Ders Paketi'ne öğretim elemanları üniversite e-postasıyla (adınız@universite.edu.tr) girer. "
+            "Bu adresle hesap açılamaz.",
+        )
+    inst_id = None
+    if domain:
+        db.execute("insert into public.institutions(email_domain) values (%s) on conflict (email_domain) do nothing", (domain,))
+        inst = db.fetchone("select id::text from public.institutions where email_domain=%s", (domain,))
+        inst_id = inst["id"] if inst else None
     row = db.execute(
         """
-        insert into public.app_users(id, email, full_name, is_admin)
-        values (%s, %s, %s, %s)
+        insert into public.app_users(id, email, full_name, is_admin, institution_id)
+        values (%s, %s, %s, %s, %s)
         on conflict (id) do update
           set email = excluded.email,
               is_admin = excluded.is_admin,
-              full_name = coalesce(public.app_users.full_name, excluded.full_name)
+              full_name = coalesce(public.app_users.full_name, excluded.full_name),
+              institution_id = coalesce(public.app_users.institution_id, excluded.institution_id)
         returning id::text, email, full_name, is_admin
         """,
-        (uid, email, full_name, is_admin),
+        (uid, email, full_name, is_admin, inst_id),
     )
     assert row
     return User(row["id"], row["email"], row["full_name"], row["is_admin"])

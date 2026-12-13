@@ -32,9 +32,11 @@ Anahtarlar koda ve sohbete yazılmaz; yalnız ilgili panelin ortam değişkenler
 
 ## Supabase giriş ayarları
 
-- Authentication › Sign In / Providers › Email: açık; **Allow new users to sign up: kapalı** (hesaplar davetle açılır).
+- Authentication › Sign In / Providers › Email: açık; **Allow new users to sign up: açık**; **Confirm email: açık**. Öğretim elemanları üniversite e-postasıyla (…edu.tr) hesabı kendileri açar; API öğrenci alt alan adlarını (ogr., ogrenci. …) ve üniversite dışı adresleri reddeder.
 - Authentication › URL Configuration › Site URL: Netlify adresi; Redirect URLs'e aynı adres.
-- Kullanıcı eklemek: Authentication › Users › Invite user. Davet bağlantısı uygulamada parola belirleme ekranını açar.
+- Authentication › Emails › SMTP Settings: Supabase'in yerleşik e-postası saatte birkaç iletiyle sınırlıdır; açık kayıt için kendi SMTP sağlayıcınızı (ör. Resend, Brevo) girin.
+- Kurum, e-posta alan adından bulunur (hoca@iibf.ornek.edu.tr → ornek.edu.tr). Üniversitenin adını o alan adından gelen ilk öğretim elemanı yazar; yönetici (`ADMIN_EMAILS`) her zaman düzeltebilir.
+- `ALLOWED_EMAIL_DOMAINS` (Render, isteğe bağlı): hesap açabilecek alan adı sonekleri, varsayılan `edu.tr`.
 
 ## Yerel geliştirme
 

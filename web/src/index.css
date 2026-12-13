@@ -71,6 +71,13 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .login-mark .spine { position: absolute; inset: 0 auto 0 18%; width: 10px; background: var(--sea-dark); }
 .login-card { align-self: center; justify-self: start; width: min(420px, 100%); margin: 2rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 1rem; }
 .login-card .brand { font-size: 2.25rem; }
+.login-card .hint { margin: -0.5rem 0 0; font-size: 0.875rem; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
+.switch button { padding: 0.5rem 0; color: var(--ink-2); border-bottom: 3px solid transparent; margin-bottom: -1px; border-radius: 0; }
+.switch button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--sea); }
+.switch button:hover:not(.on) { color: var(--ink); }
+.onboard { border-left: 4px solid var(--sea); background: var(--sea-tint); padding: 0.75rem 1rem; margin-bottom: 1.25rem; }
+.onboard p { margin: 0; }
 @media (max-width: 640px) { .login { grid-template-columns: 1fr; grid-template-rows: 72px 1fr; } }
 
 /* Üst çubuk */

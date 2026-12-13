@@ -29,6 +29,8 @@ class Settings:
     # Ön yüzün adresi(leri); CORS için. Virgülle ayrılır.
     allowed_origins: list[str] = field(default_factory=lambda: _list("ALLOWED_ORIGINS"))
     max_upload_mb: int = field(default_factory=lambda: int(os.environ.get("MAX_UPLOAD_MB", "50")))
+    # Hesap açabilecek e-posta alan adları (sonek). Boş bırakılırsa herkes açabilir.
+    allowed_email_domains: list[str] = field(default_factory=lambda: _list("ALLOWED_EMAIL_DOMAINS") if "ALLOWED_EMAIL_DOMAINS" in os.environ else ["edu.tr"])
     anthropic_api_key: str = field(default_factory=lambda: os.environ.get("ANTHROPIC_API_KEY", ""))
 
 

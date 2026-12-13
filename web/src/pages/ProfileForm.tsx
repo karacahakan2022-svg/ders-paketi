@@ -185,7 +185,7 @@ export function ProfileForm() {
         </Section>
 
         <Section id="ogrenci" title="Öğrenci profili" hint="Sınıf, bölüm, yaklaşık sayı, ön bilgi ve İngilizce düzeyi. Metnin düzeyi buna göre ayarlanır. Öğrenci adı yazmayın.">
-          <textarea rows={3} aria-label="Öğrenci profili" value={p.student_profile} onChange={(e) => set('student_profile', e.target.value)} placeholder="4. sınıf Deniz İşletmeciliği öğrencileri, yaklaşık 40 kişi; finans dersi almamışlar; İngilizce B2." />
+          <textarea rows={3} aria-label="Öğrenci profili" value={p.student_profile} onChange={(e) => set('student_profile', e.target.value)} placeholder="3. sınıf İşletme öğrencileri, yaklaşık 60 kişi; istatistik dersini almışlar; İngilizce B1." />
         </Section>
 
         <Section id="sozluk" title="Terim sözlüğü" hint="Sektörün kendi Türkçesi. Uygulama terimi her destede ilk geçtiği yerde bu karşılıkla açar. En az beş terim.">
@@ -208,7 +208,7 @@ export function ProfileForm() {
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">
-          <Field label="Kapsam etiketi sözlüğü"><input value={p.scope_label} onChange={(e) => set('scope_label', e.target.value)} placeholder="Bayrak · Boy · Yer" /></Field>
+          <Field label="Kapsam etiketi sözlüğü"><input value={p.scope_label} onChange={(e) => set('scope_label', e.target.value)} placeholder="Ulusal · AB · Uluslararası" /></Field>
           <Field label="Üslup tercihleri ve kaçınılacak kalıplar"><textarea rows={3} value={p.style_notes} onChange={(e) => set('style_notes', e.target.value)} /></Field>
         </Section>
       </div>
