@@ -164,7 +164,16 @@ export type WeekDraft = {
   created_at: string
   outputs: OutputFile[]
   facts?: FactCounts | null
+  source_mix?: SourceMix[]
 }
+
+export type SourceMix = { source_id: string; filename: string; kind: string; planned: number; used: number }
+export type PlanItem = {
+  source_id: string; filename: string; kind: string; kind_label: string; note: string; pages: number | null
+  tagged: boolean; matches: number; included: boolean; locked: boolean; share: number; auto_share: number
+}
+export type SourcePlan = { auto: boolean; items: PlanItem[] }
+export type PlanChange = { source_id: string; included?: boolean; share?: number; locked?: boolean }
 
 export type FactCounts = { total: number; sourced: number; unverified: number; unsourced: number; approved: number; flagged: number }
 export type FactStatus = 'bekliyor' | 'onaylandi' | 'isaretli'

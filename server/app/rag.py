@@ -159,11 +159,40 @@ def pages_label(p0: int | None, p1: int | None) -> str:
     return f"s. {p0}" if p0 == p1 or p1 is None else f"s. {p0}-{p1}"
 
 
-def search(course_id: str, week: int, topic: str, budget: int = SEARCH_BUDGET) -> tuple[str, list[str], set[str]]:
+def _pick_by_share(course_id: str, rows: list[dict], shares: dict[str, int], indexed: set[str],
+                   budget: int) -> tuple[dict[str, list[dict]], int]:
+    """Her kaynağa payı kadar bütçe: önce konuyla eşleşen parçalar (puan sırasıyla), eşleşme payı
+    doldurmazsa kaynağın baştan parçaları. Dönen: seçilenler ve dağıtılmamış bütçe."""
+    picked: dict[str, list[dict]] = {}
+    used = 0
+    for sid, pct in shares.items():
+        if sid not in indexed or pct <= 0:
+            continue
+        cap = budget * pct // 100
+        got = 0
+        mine = [r for r in rows if r["source_id"] == sid]
+        if got < cap:
+            mine_ords = {r["ord"] for r in mine}
+            mine += [r for r in db.fetchall(
+                """select source_id::text, ord, page_from, page_to, body, 0.0 as score from public.source_chunks
+                   where source_id=%s order by ord limit 200""", (sid,)) if r["ord"] not in mine_ords]
+        for r in mine:
+            if got + len(r["body"]) > cap:
+                continue
+            picked.setdefault(sid, []).append(r)
+            got += len(r["body"])
+        used += got
+    return picked, budget - used
+
+
+def search(course_id: str, week: int, topic: str, budget: int = SEARCH_BUDGET,
+           shares: dict[str, int] | None = None) -> tuple[str, list[str], set[str]]:
     """Haftanın konusuna en uygun parçaları seçer.
 
     Dönen: (modele gidecek metin, kullanılan dosya adları, indeksli kaynak kimlikleri).
     İndeksi henüz hazır olmayan kaynaklar üçüncü kümede yer almaz; çağıran onları eski yolla ekler.
+    shares verilirse (kaynak kimliği → yüzde, kaynak_plani) yalnız o kaynaklar aranır ve bütçe yüzdelere
+    göre bölünür; bir kaynağın payı dolmazsa artan bütçe öteki kaynaklara geçer.
     """
     indexed = {r["id"] for r in db.fetchall(
         """select id::text from public.sources where course_id=%s and index_status='hazir' and chunk_count > 0
@@ -196,10 +225,13 @@ def search(course_id: str, week: int, topic: str, budget: int = SEARCH_BUDGET) -
 
     picked: dict[str, list[dict]] = {}
     left = budget
+    if shares is not None:
+        rows = [r for r in rows if r["source_id"] in shares]
+        picked, left = _pick_by_share(course_id, rows, shares, indexed, budget)
     for r in rows:
         if left < 1500:
             break
-        if len(r["body"]) > left:
+        if len(r["body"]) > left or any(x["ord"] == r["ord"] for x in picked.get(r["source_id"], [])):
             continue
         picked.setdefault(r["source_id"], []).append(r)
         left -= len(r["body"])
