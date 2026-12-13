@@ -102,6 +102,13 @@ genişleyen aralıkla seçilir (1, 3, 7 hafta önce; yoksa en yakın hazır haft
 tek cümlelik açıklama. Çıktılar: quiz ve cevaplı quiz (docx, pdf), Moodle XML, QTI 2.1 (`outputs.quiz_draft_id`, migration 0013).
 Uç noktalar: `GET/POST /api/courses/{id}/weeks/{w}/quiz` (`{"questions": 5-8}`).
 
+## Proje ve ödev (yapay zekâya dayanıklı)
+
+`server/app/odev.py` (iş türü `odev`, kredisiz): yerel veri, ara teslimler, 5 soruluk sözlü savunma, yapay zekâ kullanım beyanı ve 4 düzeyli rubrik.
+İki belge: öğrenci metni (`<önek>_Proje.docx/pdf`, doc `odev`) ve hocanın değerlendirme belgesi (`_Degerlendirme`, doc `odev_degerlendirme`).
+Puan: ara teslimler + son teslim + sözlü savunma (20) = 100. Uç noktalar: `GET /api/courses/{id}/assignments`, `POST /api/courses/{id}/assignments/{proje|odev}`.
+Tablo `assignment_drafts`, `outputs.assignment_draft_id` (migration 0014). Ekran: "Proje ve ödev" sekmesi.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.

@@ -5,6 +5,7 @@ import logging
 import re
 import os
 import uuid
+from datetime import date
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -869,6 +870,69 @@ def produce_quiz(course_id: str, week: int, body: QuizIn, user: User = Depends(c
         ).fetchone()
         c.commit()
     return job
+
+
+# --- Proje ve ödev (yapay zekâya dayanıklı) ------------------------------------------
+
+class AssignmentIn(BaseModel):
+    weeks: list[int] = Field(default_factory=list)
+    team: int = Field(default=1, ge=1, le=6)
+    duration: int = Field(default=6, ge=2, le=14)
+    start: str | None = None
+    local: str = Field(default="", max_length=300)
+    instruction: str = Field(default="", max_length=2000)
+
+
+@app.get("/api/courses/{course_id}/assignments")
+def list_assignments(course_id: str, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    out = {}
+    for kind in ("proje", "odev"):
+        d = db.fetchone(
+            """select id::text, kind, version, lang, settings, content, created_at from public.assignment_drafts
+               where course_id=%s and kind=%s order by version desc limit 1""", (course_id, kind))
+        if d:
+            d["outputs"] = db.fetchall(
+                "select id::text, doc, fmt, filename, size_bytes from public.outputs where assignment_draft_id=%s order by doc, fmt", (d["id"],))
+        job = db.fetchone(
+            """select id::text, status, step, error, created_at from public.jobs
+               where course_id=%s and kind='odev' and payload->>'kind'=%s order by created_at desc limit 1""", (course_id, kind))
+        out[kind] = {"draft": d, "job": job}
+    out["drafted_weeks"] = _drafted_weeks(course_id)
+    return out
+
+
+@app.post("/api/courses/{course_id}/assignments/{kind}", status_code=201)
+def produce_assignment(course_id: str, kind: str, body: AssignmentIn, user: User = Depends(current_user)) -> dict:
+    if kind not in ("proje", "odev"):
+        raise HTTPException(404, "Ödev türü bulunamadı.")
+    course = _course_out(_own_course(course_id, user))
+    _producible(course)
+    drafted = _drafted_weeks(course_id)
+    weeks = sorted({w for w in body.weeks if w in drafted}) or drafted
+    if not weeks:
+        raise HTTPException(409, "Ödev haftaların sunumlarından yazılır. Önce en az bir haftayı hazırlayın.")
+    if body.start:
+        try:
+            date.fromisoformat(body.start)
+        except ValueError:
+            raise HTTPException(422, "Başlangıç tarihi YYYY-AA-GG biçiminde olmalı.")
+    st = {"weeks": weeks, "team": body.team, "duration": body.duration, "start": body.start or "", "local": body.local.strip()}
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        busy = c.execute(
+            "select course_id::text, kind, payload->>'kind' as sub from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')",
+            (user.id,)).fetchall()
+        if any(r["course_id"] == course_id and r["kind"] == "odev" and r["sub"] == kind for r in busy):
+            raise HTTPException(409, "Bu ödev zaten hazırlanıyor.")
+        if len(busy) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, payload) values (%s,%s,'odev',%s)
+               returning id::text, kind, status, step, created_at""",
+            (course_id, user.id, Jsonb({"kind": kind, "settings": st, "instruction": body.instruction.strip()}))).fetchone()
+        c.commit()
+    return {**job, "settings": st}
 
 
 # --- Olguların kaynakları ------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -54,6 +54,9 @@ export const api = {
   quiz: (cid: string, w: number) => request<QuizInfo>(`/api/courses/${cid}/weeks/${w}/quiz`),
   produceQuiz: (cid: string, w: number, questions: number) =>
     request<unknown>(`/api/courses/${cid}/weeks/${w}/quiz`, { method: 'POST', body: json({ questions }) }),
+  assignments: (cid: string) => request<AssignmentsInfo>(`/api/courses/${cid}/assignments`),
+  produceAssignment: (cid: string, kind: AssignmentKind, body: AssignmentInput) =>
+    request<unknown>(`/api/courses/${cid}/assignments/${kind}`, { method: 'POST', body: json(body) }),
   applyVideos: (cid: string, w: number) => request<unknown>(`/api/courses/${cid}/weeks/${w}/videos/apply`, { method: 'POST' }),
   archiveCourse: (id: string) => request<Course>(`/api/courses/${id}/archive`, { method: 'POST' }),
   unarchiveCourse: (id: string) => request<Course>(`/api/courses/${id}/unarchive`, { method: 'POST' }),

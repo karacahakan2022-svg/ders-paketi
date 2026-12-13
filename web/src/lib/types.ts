@@ -244,3 +244,23 @@ export type QuizInfo = {
     items: { week: string; review: boolean; difficulty: string; stem: string }[]; outputs: QuizFile[] } | null
   job: { id: string; status: Job['status']; step: string; error: string | null; created_at: string } | null
 }
+
+export type AssignmentKind = 'proje' | 'odev'
+export type AssignmentFile = { id: string; doc: 'odev' | 'odev_degerlendirme'; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number }
+export type AssignmentContent = {
+  title: string; summary: string; outcomes: string[]
+  local_data: { what: string; where: string; how: string; minimum: string }
+  tasks: string[]
+  milestones: { week_offset: number; title: string; deliverable: string; points: number; date?: string }[]
+  final: { deliverable: string; format: string; length: string; points: number; date?: string }
+  oral_defense: { q: string; looks_for: string }[]
+  rubric: { criterion: string; weight: number; levels: Record<string, string> }[]
+  ai_policy: string; oral_points: number
+}
+export type AssignmentSettings = { weeks: number[]; team: number; duration: number; start: string; local: string }
+export type AssignmentSlot = {
+  draft: { id: string; kind: AssignmentKind; version: number; lang: string; settings: AssignmentSettings; content: AssignmentContent; created_at: string; outputs: AssignmentFile[] } | null
+  job: { id: string; status: Job['status']; step: string; error: string | null; created_at: string } | null
+}
+export type AssignmentsInfo = { proje: AssignmentSlot; odev: AssignmentSlot; drafted_weeks: number[] }
+export type AssignmentInput = { weeks: number[]; team: number; duration: number; start: string | null; local: string; instruction: string }

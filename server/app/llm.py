@@ -93,6 +93,8 @@ def _fake(task: str, user: str) -> str:
         return "1"
     if task == "facts":
         return _fake_facts(user)
+    if task == "odev":
+        return _fake_odev()
     if task == "exam_fix":
         return "[]"
     if task == "exam_open":
@@ -127,6 +129,28 @@ def _fake_facts(user: str) -> str:
         else:
             out.append({"slide": "1.3", "claim": c, "source": "", "pages": "", "quote": ""})
     return json.dumps(out, ensure_ascii=False)
+
+
+def _fake_odev() -> str:
+    lv = {"4": "Veri eksiksiz ve kaynaklı.", "3": "Veri büyük ölçüde eksiksiz.", "2": "Veri kısmen eksik.", "1": "Veri yok ya da uydurulmuş."}
+    return json.dumps({
+        "title": "Yakındaki bir marinanın bağlama kapasitesi ve doluluğu",
+        "summary": "Öğrenci yakınındaki bir yat limanının bağlama kapasitesini ve 12 aylık doluluğunu toplar, derste görülen kurallarla otopark ve hizmet yeterliliğini değerlendirir.",
+        "outcomes": ["ÖÇ1", "ÖÇ2"],
+        "local_data": {"what": "Bağlama sayısı, tekne boy dağılımı ve aylık doluluk", "where": "İl sınırları içindeki bir yat limanı",
+                       "how": "Marina işletmesiyle görüşme ve saha sayımı", "minimum": "12 aylık doluluk ve bir günlük saha sayımı"},
+        "tasks": ["Marinayı seçip işletmeden izin alın.", "Veriyi toplayıp tabloya işleyin.", "Kara park yeri ve hizmet yeterliliğini hesaplayın."],
+        "milestones": [{"week_offset": 2, "title": "Veri planı", "deliverable": "Seçilen marina ve veri toplama planı", "points": 10},
+                       {"week_offset": 4, "title": "Ham veri", "deliverable": "Doluluk tablosu ve saha sayımı fotoğrafları", "points": 20}],
+        "final": {"deliverable": "Rapor", "format": "PDF", "length": "8-10 sayfa", "points": 50},
+        "oral_defense": [{"q": f"Topladığınız verideki {k}. bulguyu açıklayın.", "looks_for": "Öğrencinin kendi rakamı ve gerekçesi"} for k in range(1, 6)],
+        "rubric": [{"criterion": "Yerel verinin kalitesi", "weight": 30, "levels": lv},
+                   {"criterion": "Kuralların doğru uygulanması", "weight": 30, "levels": lv},
+                   {"criterion": "Ara teslimlerin sürekliliği", "weight": 15, "levels": lv},
+                   {"criterion": "Sözlü savunma", "weight": 15, "levels": lv},
+                   {"criterion": "Yapay zekâ beyanı", "weight": 10, "levels": lv}],
+        "ai_policy": "Dil düzeltme ve kaynak aramada yapay zekâ kullanılabilir; veri uydurmak ve analizi tümüyle yazdırmak yasaktır.",
+    }, ensure_ascii=False)
 
 
 def _fake_exam(user: str) -> str:
