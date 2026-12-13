@@ -95,11 +95,28 @@ export type Course = {
   suggested?: string[]
   settings?: { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number; refs_placement: string }
   source_count?: number
+  archived?: boolean
+  code_status?: 'bekliyor' | 'dogrulandi'
+  code_verified_by?: string | null
+  outside_dept_confirmed?: boolean
   created_at: string
   updated_at: string
 }
 
-export type CourseInput = { code: string; name_tr: string; name_en: string; term: string; profile?: Profile }
+export type CourseInput = { code: string; name_tr: string; name_en: string; term: string; profile?: Profile; outside_dept_ok?: boolean }
+
+export type Usage = {
+  plan: string
+  plan_name: string
+  plan_until: string | null
+  course_limit: number | null
+  slots_used: number
+  credits: number
+  included: { week_versions: number; exam_versions: number; storage_mb: number; unverified_weeks: number }
+  prices: { hafta_ek_surum: number; sinav_ek_surum: number; buyuk_yukleme: number }
+  month: { weeks: number; exams: number; credits_spent: number }
+  ledger: { delta: number; reason: string; reason_tr: string; ref: string; created_at: string; code: string | null }[]
+}
 
 export type Source = {
   id: string

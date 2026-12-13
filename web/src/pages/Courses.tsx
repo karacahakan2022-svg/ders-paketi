@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { Course } from '../lib/types'
+import type { Course, Usage } from '../lib/types'
 
 export function Courses() {
   const [courses, setCourses] = useState<Course[] | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [usage, setUsage] = useState<Usage | null>(null)
 
   useEffect(() => {
     api.courses().then(setCourses).catch((e) => setError(e.message))
+    api.usage().then(setUsage).catch(() => {})
   }, [])
 
   return (
@@ -20,6 +22,12 @@ export function Courses() {
           <button className="primary" onClick={() => setAdding(true)}>Yeni ders</button>
         )}
       </header>
+      {usage && (
+        <p className="quota-line">
+          {usage.plan_name}: {usage.course_limit === null ? `${usage.slots_used} aktif ders (sınırsız)` : `${usage.slots_used} / ${usage.course_limit} aktif ders`}
+          {' · '}{usage.credits} kredi · <Link to="/hesap#plan">Plan ve kullanım</Link>
+        </p>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {courses === null && !error && <p className="muted">Dersler yükleniyor…</p>}
       {(adding || (courses && courses.length === 0)) && <NewCourse onCancel={courses?.length ? () => setAdding(false) : undefined} />}
@@ -37,8 +45,8 @@ export function Courses() {
                     {c.source_count ?? 0} kaynak
                   </span>
                 </span>
-                <span className={c.missing.length ? 'status warn' : 'status done'}>
-                  {c.missing.length ? `${c.missing.length} gerekli alan eksik` : 'Üretime hazır'}
+                <span className={c.archived ? 'status' : c.missing.length || c.code_status !== 'dogrulandi' ? 'status warn' : 'status done'}>
+                  {c.archived ? 'Arşivde' : c.missing.length ? `${c.missing.length} gerekli alan eksik` : c.code_status !== 'dogrulandi' ? 'Ders kodu doğrulanmadı' : 'Üretime hazır'}
                 </span>
               </Link>
             </li>

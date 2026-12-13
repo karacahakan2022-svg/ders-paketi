@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Assets } from '../components/Assets'
 import { UnitPicker, type UnitValue } from '../components/UnitPicker'
 import { api } from '../lib/api'
+import type { Usage } from '../lib/types'
 import { profileGaps, useMe } from '../lib/me'
 
 const TITLES = ['Prof. Dr.', 'Doç. Dr.', 'Dr. Öğr. Üyesi', 'Öğr. Gör. Dr.', 'Öğr. Gör.', 'Arş. Gör. Dr.', 'Arş. Gör.']
@@ -69,7 +70,46 @@ export function Account({ onboarding = false }: { onboarding?: boolean }) {
           {msg && <span role="status" className="muted">{msg}</span>}
         </div>
       </form>
+      {!onboarding && <PlanUsage />}
       {!onboarding && <Assets />}
+    </section>
+  )
+}
+
+const fmtDay = (s: string) => new Date(s).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })
+
+function PlanUsage() {
+  const [u, setU] = useState<Usage | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => { api.usage().then(setU).catch((e) => setErr(e.message)) }, [])
+  if (err) return <p className="error">{err}</p>
+  if (!u) return null
+  return (
+    <section className="plan" id="plan" aria-labelledby="plan-h">
+      <h2 id="plan-h">Plan ve kullanım</h2>
+      <dl className="plan-grid">
+        <div><dt>Plan</dt><dd>{u.plan_name}{u.plan_until ? `, ${fmtDay(u.plan_until)} tarihine kadar` : ''}</dd></div>
+        <div><dt>Aktif ders</dt><dd>{u.course_limit === null ? `${u.slots_used} (sınırsız)` : `${u.slots_used} / ${u.course_limit}`}</dd></div>
+        <div><dt>Kredi</dt><dd>{u.credits}</dd></div>
+        <div><dt>Bu ay</dt><dd>{u.month.weeks} hafta, {u.month.exams} sınav sürümü, {u.month.credits_spent} kredi harcandı</dd></div>
+      </dl>
+      <p className="hint">
+        Her derste her haftanın ilk sürümü ve bir yeniden hazırlaması, vize ve finalin de ilk sürümü ve bir yeniden hazırlaması plana dahildir.
+        Sonraki her hafta sürümü {u.prices.hafta_ek_surum}, her sınav sürümü {u.prices.sinav_ek_surum} kredidir.
+        Dersin kaynakları {u.included.storage_mb} MB'ı aşarsa her başlayan 50 MB {u.prices.buyuk_yukleme} kredidir.
+        Üretim yapılmış bir ders arşivlense de ay sonuna kadar aktif ders sayılır.
+      </p>
+      {u.ledger.length > 0 && (
+        <table className="ledger">
+          <thead><tr><th>Tarih</th><th>İşlem</th><th>Ders</th><th>Kredi</th></tr></thead>
+          <tbody>
+            {u.ledger.map((l, i) => (
+              <tr key={i}><td>{fmtDay(l.created_at)}</td><td>{l.reason_tr}{l.ref && l.reason === 'yukleme' ? ` (${l.ref})` : ''}</td><td>{l.code ?? ''}</td><td className={l.delta > 0 ? 'ok' : ''}>{l.delta > 0 ? `+${l.delta}` : l.delta}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="fine">Kredi ve plan satın alma yakında. Pilot süresince plan ve kredi bizden tanımlanır.</p>
     </section>
   )
 }

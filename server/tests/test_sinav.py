@@ -33,7 +33,16 @@ def _piri_reis_course(client, tok="tok-pr"):
                                         {"kind": "final", "weight": 60}]}}
     r = client.post("/api/courses", json=body, headers=h(tok))
     assert r.status_code == 201, r.text
-    return r.json()["id"]
+    cid = r.json()["id"]
+    # ders kodu bilgi paketiyle doğrulanır
+    import io
+    d = docx.Document(); d.add_paragraph("Ders Bilgi Paketi. Dersin kodu: LOJ 400. Lojistik Yönetimi.")
+    b = io.BytesIO(); d.save(b)
+    r = client.post(f"/api/courses/{cid}/sources", headers=h(tok), files={"file": ("bilgi_paketi.docx", b.getvalue(), "application/octet-stream")},
+                    data={"kind": "bilgi_paketi", "rights_confirmed": "true"})
+    assert r.status_code == 201, r.text
+    assert client.get(f"/api/courses/{cid}", headers=h(tok)).json()["code_status"] == "dogrulandi"
+    return cid
 
 
 def test_distribute():
