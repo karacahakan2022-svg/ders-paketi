@@ -18,7 +18,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from . import db, formats, kapsam, llm
+from . import db, formats, kapsam, llm, lms
 from . import sinav_prompts as sp
 from .config import TOOLKIT_DIR
 from .hafta import MIME, ProduceError, Workspace, file_prefix, toolkit_config
@@ -528,6 +528,19 @@ def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind
                 """insert into public.outputs(course_id, owner_id, exam_draft_id, doc, fmt, filename, storage_path, size_bytes, variant)
                    values (%s,%s,%s,'kapsam_tablosu',%s,%s,%s,%s,%s) returning id::text, doc, fmt, filename, size_bytes, variant""",
                 (course["id"], course["owner_id"], row["id"], fmt, path.name, skey, len(data), plan_lang.upper())))
+        step("LMS aktarım dosyaları hazırlanıyor")
+        qs = lms.questions(items, opens, st["weeks"], student)
+        stem = f"{prefix}_{'Vize' if exam == 'V' else 'Final'}{'' if version == 1 else f'_v{version}'}"
+        cat = f"{course['code']} {name}" + ("" if version == 1 else f" v{version}")
+        exports = [(f"{stem}_Moodle.xml", "xml", lms.moodle_xml(qs, cat, student)),
+                   (f"{stem}_QTI21.zip", "zip", lms.qti_zip(qs, cat, student))]
+        for fname, fmt, data in exports:
+            skey = f"{course['owner_id']}/{course['id']}/sinavlar/{exam}/v{version}/{fname}"
+            storage().put(skey, data, MIME[fmt])
+            outs.append(db.execute(
+                """insert into public.outputs(course_id, owner_id, exam_draft_id, doc, fmt, filename, storage_path, size_bytes, variant)
+                   values (%s,%s,%s,'soru_aktarimi',%s,%s,%s,%s,%s) returning id::text, doc, fmt, filename, size_bytes, variant""",
+                (course["id"], course["owner_id"], row["id"], fmt, fname, skey, len(data), student.upper())))
         mix = " + ".join(filter(None, [f"{len(items)} çoktan seçmeli" if items else "", f"{len(opens)} yazılı" if opens else ""]))
         summary = (f"{name} sürüm {version}: {mix} soru, {_range_txt(st['weeks'], True)}"
                    + (f"; kör çözüm {len(items) - len(first_blind)}/{len(items)} doğru" if items else "")

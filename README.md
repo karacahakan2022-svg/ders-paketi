@@ -72,6 +72,14 @@ cd web && npm ci && npm run build
 - Veri: `exam_drafts` (sürümler, sorular, kör çözüm sonucu), dosyalar `outputs` (`doc` = sinav | cevap_anahtari, `variant` = A-EN gibi). Migration `0004_sinav.sql`.
 - Uç noktalar: `GET /api/courses/{id}/exams`, `POST /api/courses/{id}/exams/{V|F}/produce`.
 
+## LMS soru aktarımı
+
+Her sınav sürümünde `server/app/lms.py` iki dosya daha üretir (outputs.doc = `soru_aktarimi`):
+`<önek>_<Vize|Final>_Moodle.xml` (Moodle XML; çoktan seçmeli = multichoice, yazılı = essay, örnek cevap ve rubrik graderinfo'da)
+ve `<önek>_<Vize|Final>_QTI21.zip` (IMS QTI 2.1 + içerik paketi; Canvas, Blackboard, D2L gibi sistemler alır).
+Sorular A kitapçığının sırasıyla, öğrencinin sınav dilinde aktarılır; seçenekleri LMS karıştırır. Puanlar: yazılıların puanı 100'den düşülür,
+kalan çoktan seçmelilere eşit bölünür. Her soruya hafta, ÖÇ ve Bloom etiketi eklenir.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.

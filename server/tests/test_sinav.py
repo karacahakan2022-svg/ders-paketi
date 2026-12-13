@@ -1,4 +1,5 @@
 """3. aşama: A/B sınav ve cevap anahtarı (sahte model, gerçek kitapçık betiği ve LibreOffice)."""
+import io
 import os
 import zipfile
 
@@ -55,6 +56,13 @@ def _doc_text(fname):
             key=os.path.getmtime)
     d_ = docx.Document(p)
     return "\n".join(x.text for x in d_.paragraphs) + "\n" + "\n".join(c.text for t in d_.tables for r in t.rows for c in r.cells)
+
+
+def _stored(fname):
+    p = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == fname and "sinavlar" in dp),
+            key=os.path.getmtime)
+    with open(p, "rb") as fh:
+        return fh.read()
 
 
 def test_exam_flow(client):
@@ -123,6 +131,26 @@ def test_exam_flow(client):
     assert "Written questions" in key and "Model answer:" in key and "Criterion" in key
     stu = _doc_text("LOJ400_Final_Booklet_A_EN.docx")
     assert "8 MC + 2 Written" in stu and "Model answer" not in stu
+    # LMS aktarımı: Moodle XML ve QTI 2.1 paketi, A kitapçığı sırasıyla
+    exp = sorted(o["filename"] for o in f["draft"]["outputs"] if o["doc"] == "soru_aktarimi")
+    assert exp == ["LOJ400_Final_Moodle.xml", "LOJ400_Final_QTI21.zip"], exp
+    import xml.etree.ElementTree as ET
+    quiz = ET.fromstring(_stored("LOJ400_Final_Moodle.xml"))
+    qs = [q for q in quiz if q.get("type") != "category"]
+    assert [q.get("type") for q in qs] == ["multichoice"] * 8 + ["essay"] * 2
+    assert qs[0].findtext("defaultgrade") == "10" and qs[-1].findtext("defaultgrade") == "10"
+    assert [a.get("fraction") for a in qs[0].findall("answer")] == ["100", "0", "0", "0"]
+    assert "Model answer" in qs[-1].find("graderinfo").findtext("text")
+    assert any(t.findtext("text").startswith("bloom-") for t in qs[0].find("tags"))
+    with zipfile.ZipFile(io.BytesIO(_stored("LOJ400_Final_QTI21.zip"))) as z:
+        names = z.namelist()
+        assert "imsmanifest.xml" in names and "tests/test.xml" in names and len([n for n in names if n.startswith("items/")]) == 10
+        ns = "{http://www.imsglobal.org/xsd/imsqti_v2p1}"
+        it1 = ET.fromstring(z.read("items/Q001.xml"))
+        assert it1.find(f"{ns}responseDeclaration/{ns}correctResponse/{ns}value").text == "A"
+        assert len(it1.findall(f".//{ns}simpleChoice")) == 4
+        it10 = ET.fromstring(z.read("items/Q010.xml"))
+        assert it10.find(f".//{ns}extendedTextInteraction") is not None and it10.find(f".//{ns}rubricBlock").get("view") == "scorer"
     r = client.post(f"/api/courses/{cid}/exams/F/produce", json={"questions": 0, "open_questions": 3}, headers=h("tok-pr"))
     assert r.status_code == 201, r.text
     _drain()
