@@ -84,3 +84,40 @@ def test_produce_errors(client):
     assert client.post(f"/api/courses/{cid}/weeks/20/produce", json={}, headers=h()).status_code == 404
     assert client.post(f"/api/courses/{cid}/weeks/2/produce", json={"settings": {"density": "x"}}, headers=h()).status_code == 422
     assert client.post(f"/api/courses/{cid}/weeks/2/produce", json={}, headers=h("tok-b")).status_code == 404
+
+
+def _texts(path):
+    from pptx import Presentation
+    out = []
+    for sl in Presentation(path).slides:
+        out.append(" ".join(sh.text_frame.text for sh in sl.shapes if sh.has_text_frame))
+    return out
+
+
+def _local(output):
+    import glob
+    root = os.environ.get("LOCAL_STORAGE_DIR", "")
+    hits = glob.glob(os.path.join(root, "**", output["filename"]), recursive=True)
+    return max(hits, key=os.path.getmtime)
+
+
+@pytest.mark.parametrize("place", ["gizli", "sayfa_alti", "son_sayfa"])
+def test_refs_placement(client, place):
+    from docx import Document
+    cid = _course(client, language_layout="TR")
+    r = client.post(f"/api/courses/{cid}/weeks/3/produce", json={"settings": {"refs_placement": place}}, headers=h())
+    assert r.status_code == 201, r.text
+    _drain()
+    d = client.get(f"/api/courses/{cid}/weeks", headers=h()).json()[2]["draft"]
+    assert d, "taslak yok"
+    pptx = next(o for o in d["outputs"] if o["fmt"] == "pptx")
+    texts = _texts(_local(pptx))
+    refs_slide = any("BOAT International. (2025)" in t for t in texts)
+    footer = any("Kaynak: TÜİK (2025)" in t for t in texts)
+    assert refs_slide == (place == "son_sayfa")
+    assert footer == (place == "sayfa_alti")
+    assert not any(t.strip().startswith("Doğrulanacaklar") for t in texts)
+    # anlatım notunda kaynaklar her durumda yer alır
+    note = next(o for o in d["outputs"] if o["fmt"] == "docx")
+    body = "\n".join(p.text for p in Document(_local(note)).paragraphs)
+    assert "Kaynaklar" in body

@@ -56,6 +56,13 @@ def _hafta(job: dict, p: Progress) -> dict:
     return hafta.produce(job, p.step)
 
 
+@handler("sinav")
+def _sinav(job: dict, p: Progress) -> dict:
+    """Vize ya da final: A/B kitapçık ve cevap anahtarı (3. aşama)."""
+    from . import sinav
+    return sinav.produce(job, p.step)
+
+
 def claim() -> dict | None:
     with db.conn() as c:
         # Takılı kalan işleri (işçi çöktüyse) yeniden kuyruğa al ya da hataya düşür.

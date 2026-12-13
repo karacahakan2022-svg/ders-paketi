@@ -169,7 +169,7 @@ def test_delete_course(client):
 def test_auto_settings():
     from app.profile import CourseProfile, resolve_settings
     p = CourseProfile()
-    assert resolve_settings(p) == {"language_layout": "TR", "narration": "standart", "treatment": "dengeli", "density": "orta", "slides_per_week": 10}
+    assert resolve_settings(p) == {"language_layout": "TR", "narration": "standart", "treatment": "dengeli", "density": "orta", "slides_per_week": 10, "refs_placement": "son_sayfa"}
     p = CourseProfile(level="Yüksek lisans", hours_theory=3, narration="sade", slides_per_week=24)
     s = resolve_settings(p, "Corporate Finance")
     assert s["language_layout"] == "TR-EN" and s["narration"] == "sade" and s["treatment"] == "derin" and s["slides_per_week"] == 24

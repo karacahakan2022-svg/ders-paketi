@@ -76,6 +76,20 @@ def build(tr_json, en_json, out):
                     q.paragraph_format.space_after = Pt(6); q.paragraph_format.line_spacing = 1.15
                     q.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
             page += 1
+    # Ders Paketi (2026-12-13): kaynaklar sunumda gizlense de anlatım notunun sonunda durur (izlenebilirlik)
+    for src_doc, lang in ((tr, langs[0]),):   # iki dilli notta kaynakça bir kez (künyeler dilden bağımsız)
+        refs = [s for s in src_doc["slides"] if s["type"] == "refs" and s["items"]]
+        if not refs:
+            continue
+        p = doc.add_paragraph(); r = p.add_run("Kaynaklar" if lang == "tr" else "References"); set_font(r, 12.5, True, head_col)
+        p.paragraph_format.space_before = Pt(16); p.paragraph_format.space_after = Pt(4); p.paragraph_format.keep_with_next = True
+        for s in refs:
+            q = doc.add_paragraph(); r = q.add_run(s["title"]); set_font(r, 11, True, GRAY)
+            q.paragraph_format.space_before = Pt(6); q.paragraph_format.space_after = Pt(2); q.paragraph_format.keep_with_next = True
+            for it in s["items"]:
+                q = doc.add_paragraph(); r = q.add_run(it); set_font(r, 10)
+                q.paragraph_format.left_indent = Cm(0.6); q.paragraph_format.first_line_indent = Cm(-0.6)
+                q.paragraph_format.space_after = Pt(2)
     add_page_number(sec)
     cp = doc.core_properties
     cp.author = CFG["instructor"]; cp.last_modified_by = CFG["instructor"]

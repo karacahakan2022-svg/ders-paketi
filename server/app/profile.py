@@ -79,6 +79,8 @@ class CourseProfile(BaseModel):
     treatment: Literal["oto", "ozet", "dengeli", "derin"] = "oto"         # konu işleme
     density: Literal["oto", "az", "orta", "cok"] = "oto"                  # bilgi içeriği
     slides_per_week: Literal["oto", 6, 10, 12, 20, 24] = "oto"            # içerik sayfası sayısı (kapak ve kaynakça hariç)
+    # Kaynakların sunumdaki yeri; anlatım notunda her durumda yazılır (Hakan, 2026-12-13)
+    refs_placement: Literal["oto", "gizli", "sayfa_alti", "son_sayfa"] = "oto"
 
 
 def resolve_settings(p: CourseProfile, name_en: str = "") -> dict:
@@ -92,6 +94,8 @@ def resolve_settings(p: CourseProfile, name_en: str = "") -> dict:
         "treatment": "derin" if grad else "dengeli",
         "density": "orta",
         "slides_per_week": 6 if 0 < hours <= 1 else 10 if hours <= 2 else 12 if hours == 3 else 20,
+        # öneri: son sayfa; sayfalar sade kalır, kaynakça derste gösterilebilir
+        "refs_placement": "son_sayfa",
     }
     return {k: (v if getattr(p, k) == "oto" else getattr(p, k)) for k, v in auto.items()}
 

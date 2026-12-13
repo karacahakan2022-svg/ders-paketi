@@ -9,6 +9,7 @@ import { Account } from './pages/Account'
 import { CourseLayout, Upcoming } from './pages/CourseLayout'
 import { Courses } from './pages/Courses'
 import { Decisions } from './pages/Decisions'
+import { Exams } from './pages/Exams'
 import { Login, SetPassword } from './pages/Login'
 import { ProfileForm } from './pages/ProfileForm'
 import { Sources } from './pages/Sources'
@@ -71,7 +72,7 @@ const router = createBrowserRouter([
           { path: 'profil', element: <ProfileForm /> },
           { path: 'kaynaklar', element: <Sources /> },
           { path: 'haftalar', element: <Weeks /> },
-          { path: 'sinavlar', element: <Upcoming title="Sınavlar" phase="3">Vize ve final soruları, A/B kitapçık, cevap anahtarı ve kör çözüm testi burada hazırlanır.</Upcoming> },
+          { path: 'sinavlar', element: <Exams /> },
           { path: 'syllabus', element: <Upcoming title="Syllabus" phase="4">Syllabus, seçtiğiniz biçimde (üniversitenizin formu ya da genel Bologna biçimi) ders profilinden ve akademik takvimden üretilir.</Upcoming> },
           { path: 'gunluk', element: <Decisions /> },
         ],

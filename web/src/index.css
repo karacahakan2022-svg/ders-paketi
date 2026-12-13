@@ -279,3 +279,19 @@ html { scroll-behavior: smooth; }
   .wk-actions { grid-column: 2; justify-content: flex-start; }
   .produce, .review { padding-left: 1rem; margin-left: 1rem; }
 }
+
+/* Sınavlar (3. aşama) */
+.exam-files { margin: 0 1rem 0.75rem 4rem; display: grid; gap: 0.5rem; }
+.exam-files .review { margin: 0; }
+.exam-dl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.25rem 1.5rem; }
+.exam-dl li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.375rem 0; border-bottom: 1px dotted var(--rule); font-size: 0.9375rem; }
+.exam-dl .dl { gap: 0.25rem; }
+.chips { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.chips legend { font-size: 0.875rem; margin-bottom: 0.375rem; padding: 0; }
+.chip { position: relative; min-width: 2.5rem; text-align: center; padding: 0.3rem 0.6rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); cursor: pointer; font-variant-numeric: tabular-nums; }
+.chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.chip.on { background: var(--sea); border-color: var(--sea); color: #fff; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--sea-dark); outline-offset: 2px; }
+@media (max-width: 640px) { .exam-files { margin-left: 1rem; } }
+.exam-dl .dl { flex-wrap: nowrap; }
+.exam-dl li > span:first-child { min-width: 0; }

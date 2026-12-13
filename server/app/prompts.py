@@ -70,7 +70,8 @@ Son olarak doğrulanması gereken olgular için:
 type: refs
 - <kaynaktan teyit edilemeyen her rakam, tarih ya da kural; yoksa "- Yok.">
 
-refs sayfaları sunuma basılmaz; kayıt olarak kalır. "scope:", "shared:", "course:", "size:", "figure:" alanlarını kullanma.
+İsteğe bağlı sayfa alanı: source: <kısa atıf> (yalnız ayarlarda istenirse).
+"scope:", "shared:", "course:", "size:", "figure:" alanlarını kullanma.
 """
 
 RULES = """\
@@ -145,10 +146,18 @@ def _course_block(course: dict, profile: dict, week: int) -> str:
     )
 
 
+REFS = {
+    "gizli": "Kaynaklar sunumda görünmez; künyeleri yine de kaynakça sayfalarına eksiksiz yaz (anlatım notuna eklenir).",
+    "son_sayfa": "Kaynaklar sunumun son sayfasında basılır: kaynakça sayfalarını APA 7 ile eksiksiz ve sade yaz; bir kaynakça sayfası en çok 12 künye.",
+    "sayfa_alti": "Kaynaklar her sayfanın altında görünür: her içerik ve örnek sayfasına \"source:\" alanı ekle (tek satır, kısa atıf: \"Yazar, yıl; Kurum, yıl\"; en çok 90 karakter). Kaynakça sayfalarını da yaz.",
+}
+
+
 def _settings_block(st: dict, week: int) -> str:
     n = content_pages(st["slides_per_week"])
     return (
         "ÜRETİM AYARLARI\n"
+        f"- {REFS[st.get('refs_placement', 'son_sayfa')]}\n"
         f"- {NARRATION[st['narration']]}\n"
         f"- {TREATMENT[st['treatment']]}\n"
         f"- {DENSITY[st['density']]}\n"
@@ -189,6 +198,7 @@ def build_english(tr_md: str, week: int) -> str:
         "- Aynı sayfalar, aynı sırada, aynı type ve num; her sayfada aynı sayıda blok ve her blokta aynı sayıda madde; aynı tablo satır ve sütun sayısı; aynı şekil değerleri.\n"
         "- Aynı olgular ve aynı rakamlar; İngilizce sayı biçimi (1,500,000; 2.66; 10 percent). Anlatım notundaki rakamlar da aynı.\n"
         "- Kelime kelime çeviri değil: İngilizce akademik düzyazı, İngiliz yazımı; alanın yerleşik İngilizce terimleri.\n"
+        "- Sayfalarda \"source:\" alanı varsa İngilizce dosyada da aynı sayfada kalır (künye dili korunur).\n"
         "- Kapak notu \"Good morning, everyone.\" ile açılır. Sayfa adları: Introduction, Example n.1, Key terms of the chapter, References, Legislation, institutions and industry, To verify.\n\n"
         "TÜRKÇE KAYNAK:\n" + tr_md
     )

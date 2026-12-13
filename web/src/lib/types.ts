@@ -76,6 +76,7 @@ export type Profile = {
   treatment?: 'oto' | 'ozet' | 'dengeli' | 'derin'
   density?: 'oto' | 'az' | 'orta' | 'cok'
   slides_per_week?: 'oto' | 6 | 10 | 12 | 20 | 24
+  refs_placement?: 'oto' | 'gizli' | 'sayfa_alti' | 'son_sayfa'
   institution_id?: string | null
   faculty_id?: string | null
   department_id?: string | null
@@ -92,7 +93,7 @@ export type Course = {
   profile: Profile
   missing: string[]
   suggested?: string[]
-  settings?: { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number }
+  settings?: { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number; refs_placement: string }
   source_count?: number
   created_at: string
   updated_at: string
@@ -126,7 +127,7 @@ export type Job = {
   created_at: string
 }
 
-export type Settings = { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number }
+export type Settings = { language_layout: 'TR' | 'EN' | 'TR-EN'; narration: string; treatment: string; density: string; slides_per_week: number; refs_placement: string }
 
 export type OutputFile = { id: string; doc: 'sunum' | 'anlatim_notu'; fmt: 'pptx' | 'docx' | 'pdf'; filename: string; size_bytes: number; created_at?: string }
 
@@ -148,3 +149,26 @@ export type WeekJob = { id: string; week: number; status: Job['status']; step: s
 export type WeekRow = { week: number; topic_tr: string; topic_en: string; note: string; draft: WeekDraft | null; job: WeekJob | null }
 
 export type ProduceInput = { settings: Partial<Record<keyof Settings, string | number>>; instruction: string }
+
+export type ExamCode = 'V' | 'F'
+
+export type ExamOutput = { id: string; doc: 'sinav' | 'cevap_anahtari'; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number; variant: string }
+
+export type ExamDefaults = { weeks: number[]; questions: number; date: string; minutes: number; weight: number }
+
+export type ExamDraft = {
+  id: string
+  exam: ExamCode
+  version: number
+  settings: ExamDefaults & { langs: string[]; student_lang: string }
+  blind: { first: Record<string, string>; remaining: Record<string, string>; checked: number }
+  findings: string[]
+  created_at: string
+  outputs: ExamOutput[]
+}
+
+export type ExamRow = { exam: ExamCode; defaults: ExamDefaults; draft: ExamDraft | null; job: WeekJob | null }
+
+export type ExamsInfo = { drafted_weeks: number[]; langs: string[]; student_lang: string; exams: ExamRow[] }
+
+export type ExamInput = { weeks: number[]; questions: number; date: string; minutes: number; instruction: string }

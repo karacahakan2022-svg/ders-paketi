@@ -385,6 +385,15 @@ def slide_refs(prs, s, page_no, lang):
             p.space_after = Pt(4); p.line_spacing = 1.0
     return slide
 
+# Ders Paketi (2026-12-13): kaynakların yeri ders.json "refs_placement": gizli | sayfa_alti | son_sayfa
+REFS = CFG.get("refs_placement", "gizli")
+HIDDEN_REFS = ("doğrulanacaklar", "to verify")
+
+def source_line(slide, s, lang):
+    src = s["fields"].get("source", "").strip()
+    if REFS == "sayfa_alti" and src:
+        add_text(slide, M, H - 0.44, W - 2 * M - 1.3, 0.3, ("Kaynak: " if lang == "tr" else "Source: ") + src, size=9, color=GRAY)
+
 def build(tr_json, en_json, out):
     # Ders Paketi (2026-12-13): tek dilli sunum için EN.json yerine "-" verilir; sayfalar dosyanın kendi dilindedir.
     tr = json.load(open(tr_json, encoding="utf-8"))
@@ -397,14 +406,17 @@ def build(tr_json, en_json, out):
     page = 1
     wk2 = str(tr["meta"].get("week", "")).zfill(2)
     for st, se in zip(tr["slides"], en["slides"]):
-        if st["type"] == "refs": continue  # karar 154: kaynakça sayfaları kaynak dosyada kalır, sunuma basılmaz
+        if st["type"] == "refs" and (REFS != "son_sayfa" or st["title"].strip().lower() in HIDDEN_REFS):
+            continue  # karar 154: kaynakça sayfaları kaynak dosyada kalır; Ders Paketi'nde "son_sayfa" seçilirse basılır
         use_color(color_of(st["fields"], wk2))   # v10: TR ve EN sayfası aynı rengi alır (dersin rengi ya da ortak konu kırmızısı)
         for s, lang in zip((st, se), langs):
             t = s["type"]
             if t == "title": slide_title(prs, s, tr["meta"], page, lang)
             elif t == "intro": slide_intro(prs, s, page, lang)
             elif t == "refs": slide_refs(prs, s, page, lang)
-            else: slide_blocks(prs, s, page, lang)
+            else:
+                slide_blocks(prs, s, page, lang)
+                source_line(prs.slides[-1], s, lang)
             page += 1
     cp = prs.core_properties
     cp.author = CFG["instructor"]; cp.last_modified_by = CFG["instructor"]
