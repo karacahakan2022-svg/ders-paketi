@@ -148,6 +148,7 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
   const openPts = openQ ? (questions ? Math.min(50, 10 * openQ) : 100) : 0
   const [date, setDate] = useState(base.date || r.defaults.date)
   const [minutes, setMinutes] = useState(base.minutes)
+  const [difficulty, setDifficulty] = useState<string>(base.difficulty ?? 'oto')
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -157,7 +158,7 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
   async function start() {
     setBusy(true); setErr('')
     try {
-      await api.produceExam(courseId, r.exam, { weeks, questions, open_questions: openQ, date, minutes, instruction })
+      await api.produceExam(courseId, r.exam, { weeks, questions, open_questions: openQ, date, minutes, difficulty, instruction })
       onStarted()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -185,6 +186,14 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
           <span>Yazılı (açık uçlu) soru</span>
           <Stepper label="Yazılı soru sayısı" min={0} max={10} value={openQ} onChange={setOpenQ} />
         </div>
+        {questions > 0 && <label>Zorluk dağılımı
+          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+            <option value="oto">Otomatik (önerilen): %30 kolay, %50 orta, %20 zor</option>
+            <option value="kolay">Kolay ağırlıklı: %50 kolay, %40 orta, %10 zor</option>
+            <option value="dengeli">Dengeli: %30 kolay, %50 orta, %20 zor</option>
+            <option value="zor">Zor ağırlıklı: %20 kolay, %40 orta, %40 zor</option>
+          </select>
+        </label>}
         <label>Süre (dakika)
           <input type="number" min={20} max={180} step={5} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
         </label>
@@ -215,6 +224,8 @@ const BLOOM: [BloomKey, string][] = [
   ['analiz', 'Analiz'], ['degerlendirme', 'Değerlendirme'], ['yaratma', 'Yaratma'],
 ]
 
+const DIFF = { kolay: 'Kolay', orta: 'Orta', zor: 'Zor' } as const
+
 // Sınav planı: satırlar öğrenme çıktıları, sütunlar Bloom düzeyleri, hücrelerde A kitapçığındaki soru numaraları.
 function CoverageTable({ c }: { c: Coverage }) {
   return (
@@ -243,6 +254,13 @@ function CoverageTable({ c }: { c: Coverage }) {
           </tfoot>
         </table>
       </div>
+      {c.difficulty && c.difficulty.totals && (
+        <p className="cov-diff">
+          Zorluk (çoktan seçmeli): {(['kolay', 'orta', 'zor'] as const).map((k) => `${DIFF[k]} ${c.difficulty!.totals[k]}/${c.difficulty!.target[k]}`).join(' · ')}
+          <span className="fine"> (yapılan/hedef)</span>
+          {c.difficulty.cold.length > 0 && <span className="warn"> · sunum görülmeden çözülen: {c.difficulty.cold.join(', ')}</span>}
+        </p>
+      )}
       <p className="fine">Soru numaraları A kitapçığına göredir; Y yazılı soruları gösterir. Aynı tablo indirilebilir sınav planında da var.</p>
     </details>
   )

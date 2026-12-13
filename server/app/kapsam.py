@@ -32,6 +32,29 @@ def norm_bloom(v: str | None, default: str = "uygulama") -> str:
     return k if k in BLOOM_KEYS else default
 
 
+DIFF_KEYS = ["kolay", "orta", "zor"]
+DIFF_NAMES = {"kolay": ("Kolay", "Easy"), "orta": ("Orta", "Medium"), "zor": ("Zor", "Hard")}
+# Zorluk karışımı (yüzde): Otomatik = dengeli (Hakan'ın raporu: %30 kolay, %50 orta, %20 zor)
+DIFF_MIX = {"kolay": (50, 40, 10), "dengeli": (30, 50, 20), "zor": (20, 40, 40)}
+_DIFF_ALIASES = {"easy": "kolay", "medium": "orta", "moderate": "orta", "hard": "zor", "difficult": "zor", "zorlu": "zor"}
+
+
+def norm_diff(v: str | None, default: str = "orta") -> str:
+    k = (v or "").strip().lower()
+    k = _DIFF_ALIASES.get(k, k)
+    return k if k in DIFF_KEYS else default
+
+
+def diff_targets(mix: str, n: int) -> dict[str, int]:
+    """Soru sayısını zorluk düzeylerine en büyük kalan yöntemiyle böler."""
+    pct = DIFF_MIX.get(mix, DIFF_MIX["dengeli"])
+    raw = [n * p / 100 for p in pct]
+    out = [int(x) for x in raw]
+    for i in sorted(range(3), key=lambda i: raw[i] - out[i], reverse=True)[: n - sum(out)]:
+        out[i] += 1
+    return dict(zip(DIFF_KEYS, out))
+
+
 def norm_oc(v: str | None) -> str:
     m = re.search(r"(\d+)", v or "")
     return f"ÖÇ{int(m.group(1))}" if m else "ÖÇ1"
@@ -46,7 +69,7 @@ def numbered(items: list[dict], opens: list[dict], weeks: list[int]) -> list[dic
     return out
 
 
-def coverage(outcomes: list[str], items: list[dict], opens: list[dict], weeks: list[int]) -> dict:
+def coverage(outcomes: list[str], items: list[dict], opens: list[dict], weeks: list[int], mix: str = "dengeli") -> dict:
     qs = numbered(items, opens, weeks)
     n_oc = max(len(outcomes), *[int(norm_oc(q.get("oc"))[2:]) for q in qs] or [0])
     rows = []
@@ -68,10 +91,23 @@ def coverage(outcomes: list[str], items: list[dict], opens: list[dict], weeks: l
         warnings.append(f"Soruların {bloom_tot['hatirlama']}/{len(qs)} tanesi hatırlama düzeyinde; uygulama ve analiz sorusu az.")
     if qs and bloom_tot["analiz"] + bloom_tot["degerlendirme"] + bloom_tot["yaratma"] == 0:
         warnings.append("Analiz ya da daha üst düzeyde soru yok.")
+    # zorluk: yalnız çoktan seçmeliler (yazılılar rubrikle puanlanır, düzeyi ayrı tutulmaz)
+    mc = [q for q in qs if q["kind"] == "mc"]
+    diff_tot = {k: sum(1 for q in mc if norm_diff(q.get("difficulty")) == k) for k in DIFF_KEYS}
+    target = diff_targets(mix, len(mc))
+    off = [k for k in DIFF_KEYS if abs(diff_tot[k] - target[k]) > max(1, round(0.15 * len(mc)))]
+    if mc and off:
+        warnings.append("Zorluk dağılımı hedeften uzak: " + ", ".join(
+            f"{DIFF_NAMES[k][0].lower()} {diff_tot[k]} (hedef {target[k]})" for k in DIFF_KEYS) + ".")
+    cold = [q["no"] for q in mc if q.get("cold_solved")]
+    if cold:
+        warnings.append(f"Sunum görülmeden çözülen, çok kolay olabilecek soru: {', '.join(cold)}.")
     return {"rows": rows, "weeks": by_week, "bloom_totals": bloom_tot, "total": len(qs), "warnings": warnings,
+            "difficulty": {"mix": mix, "totals": diff_tot, "target": target, "cold": cold},
             "questions": [{"no": q["no"], "kind": q["kind"], "week": str(q.get("week", "")).zfill(2),
                            "oc": norm_oc(q.get("oc")), "bloom": norm_bloom(q.get("bloom")),
-                           "difficulty": q.get("difficulty", "")} for q in qs]}
+                           "difficulty": norm_diff(q.get("difficulty")) if q["kind"] == "mc" else "",
+                           "cold": bool(q.get("cold_solved"))} for q in qs]}
 
 
 def write_docx(cov: dict, title: str, subtitle: str, path, lang: str = "tr", author: str = "") -> None:

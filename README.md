@@ -88,6 +88,13 @@ sayfa no, cümle, kaynak dosya, sayfa aralığı, kaynaktan aynen alıntı. Alı
 `POST .../facts/approve` (gövde boşsa kaynağında bulunan bütün bekleyen olgular onaylanır), `PATCH /api/facts/{id}` (bekliyor/onaylandi/isaretli).
 Profilde `ai_statement` (varsayılan açık) anlatım notunun sonuna "Bu materyal Ders Paketi yardımıyla hazırlandı ve öğretim elemanınca gözden geçirildi." cümlesini ekler.
 
+## Soru zorluğu dengesi
+
+Çoktan seçmeli her soru `difficulty` (kolay/orta/zor) taşır. Sınav ayarı `difficulty`: Otomatik = dengeli (%30/%50/%20), kolay ağırlıklı (%50/%40/%10),
+zor ağırlıklı (%20/%40/%40); hedef sayılar `kapsam.diff_targets` ile yazara verilir. Kör çözümden sonra `sinav.cold_solve` sunumları görmeyen bir
+çözücüye (Sonnet, düşük effort) soruları sorar; doğru ve emin çözülen soru "çok kolay olabilir" bulgusu alır (`cold_solved`). Sınav planında
+zorluk dağılımı (yapılan/hedef) ve bu sorular uyarı olarak görünür.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.

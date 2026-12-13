@@ -1080,6 +1080,7 @@ class ExamIn(BaseModel):
     open_questions: int | None = None
     date: str | None = None
     minutes: int | None = None
+    difficulty: Literal["oto", "kolay", "dengeli", "zor"] | None = None
     instruction: str = Field(default="", max_length=2000)
 
 
@@ -1119,7 +1120,8 @@ def list_exams(course_id: str, user: User = Depends(current_user)) -> dict:
         if d:
             items = d.pop("items") or []
             cov = kapsam.coverage([o.tr or o.en for o in prof.learning_outcomes], items, d.get("open_items") or [],
-                                  (d.get("settings") or {}).get("weeks") or [])
+                                  (d.get("settings") or {}).get("weeks") or [],
+                                  (d.get("settings") or {}).get("difficulty") or "dengeli")
             d = {**d, "outputs": outs.get(d["id"], []), "coverage": cov}
         res["exams"].append({"exam": ex, "defaults": exam_defaults(prof, ex, drafted), "draft": d,
                              "job": next((j for j in jobs if j["exam"] == ex), None)})

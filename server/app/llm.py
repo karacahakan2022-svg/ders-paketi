@@ -99,7 +99,7 @@ def _fake(task: str, user: str) -> str:
         return _fake_open(user)
     if task.startswith("exam"):
         return _fake_exam(user)
-    if task == "blind":
+    if task in ("blind", "cold"):
         return "[]"
     if task in ("tr", "fix_tr"):
         src = (TOOLKIT_DIR / "sablon" / "ornek_hafta_TR.md").read_text(encoding="utf-8")
@@ -143,6 +143,7 @@ def _fake_exam(user: str) -> str:
             it["basis"] = f"W{wk}/{i + 1}"
             it["numeric"] = False
             it["bloom"] = ("anlama", "uygulama", "analiz", "uygulama")[k % 4]
+            it["difficulty"] = ("orta", "kolay", "orta", "zor", "orta")[k % 5]
             out.append(it)
     return json.dumps(out, ensure_ascii=False)
 

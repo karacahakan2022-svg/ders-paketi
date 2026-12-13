@@ -18,11 +18,14 @@ SORU KURALLARI
 - why: doğru cevabın gerekçesi, sayfadaki kurala dayanarak, tek-iki cümle; hesap varsa adımlarıyla.
 - oc: dersin öğrenme çıktısı ("ÖÇ1", "ÖÇ2"...); profilde yoksa haftanın konusuna göre ÖÇ1-ÖÇ5 arasında tutarlı ver. Sınav bütün öğrenme çıktılarını kapsamaya çalışır.
 - bloom: sorunun ölçtüğü Bloom düzeyi: "hatirlama", "anlama", "uygulama", "analiz", "degerlendirme" ya da "yaratma". Hatırlama soruların en çok dörtte biri; sorular uygulama ve analiz ağırlıklı olur.
+- difficulty: "kolay" (sayfadaki kuralın tek adımlı doğrudan uygulaması), "orta" (iki adım ya da iki kuralın birlikte kullanılması),
+  "zor" (birden çok sayfanın birleştirilmesi, çok adımlı hesap ya da ince ayrım isteyen çeldiriciler). ZORLUK_HEDEFİ verilmişse sayılara uyulur.
+  Kolay soru da sunumu çalışmamış birinin genel bilgiyle ya da seçeneklerin biçiminden çözebileceği soru olmaz.
 - Aynı bilgi iki soruda sorulmaz. Haftaya düşen soru sayısına uyulur; sorular haftanın farklı sayfalarına yayılır.
 - Türkçe metin akademik ve sade; soru işareti yalnız kökün sonunda. İngilizce metin aynı olguları ve rakamları taşır (1,500 / 2.66 biçimi), İngiliz yazımı.
 
 YANIT: Yalnız JSON dizisi yaz, kod çiti ya da açıklama yok. Her eleman:
-{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "uygulama", "numeric": false,
+{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "uygulama", "difficulty": "orta", "numeric": false,
  "key_terms_tr": "...", "stem_tr": "...", "options_tr": ["doğru", "çeldirici", "çeldirici", "çeldirici"], "why_tr": "...",
  "key_terms_en": "...", "stem_en": "...", "options_en": ["correct", "...", "...", "..."], "why_en": "..."}
 İstenen dillerden biri yoksa o dilin alanlarını yazma.
@@ -45,7 +48,7 @@ def distribute(weeks: list[str], n: int) -> dict[str, int]:
 
 
 def build_writer(course: dict, profile: dict, plan: dict[str, int], langs: list[str], slides: dict[str, str],
-                 instruction: str, avoid: list[str] | None = None) -> str:
+                 instruction: str, avoid: list[str] | None = None, difficulty: dict[str, int] | None = None) -> str:
     outcomes = [o.get("tr") or o.get("en") for o in profile.get("learning_outcomes", []) if (o.get("tr") or o.get("en"))]
     oc = "\n".join(f"  ÖÇ{i}: {t}" for i, t in enumerate(outcomes, 1)) or "  (profilde öğrenme çıktısı yok)"
     lang_txt = {"tr": "yalnız Türkçe alanlar (_tr)", "en": "yalnız İngilizce alanlar (_en)"}.get(langs[0]) if len(langs) == 1 else "Türkçe ve İngilizce alanların ikisi de"
@@ -55,6 +58,9 @@ def build_writer(course: dict, profile: dict, plan: dict[str, int], langs: list[
         f"DAĞILIM_JSON: {json.dumps(plan)}",
         f"Her haftadan tam bu sayıda soru yaz; toplam {sum(plan.values())} soru. Diller: {lang_txt}.",
     ]
+    if difficulty:
+        parts.append("ZORLUK_HEDEFİ: " + ", ".join(f"{k} {v}" for k, v in difficulty.items() if v)
+                     + ". Zor sorular haftalara yayılır; her haftada en az bir orta ya da zor soru olur.")
     if instruction.strip():
         parts.append(f"ÖĞRETİM ELEMANININ NOTU: {instruction.strip()}")
     if avoid:
@@ -63,6 +69,20 @@ def build_writer(course: dict, profile: dict, plan: dict[str, int], langs: list[
     for wk, md in slides.items():
         parts.append(f"===== HAFTA {wk} =====\n{md}")
     return "\n\n".join(parts)
+
+
+COLD_SOLVER = """\
+SEN: Bu dersi hiç almamış, sunumlarını görmemiş bir öğrencisin. Yalnız genel bilgin, mantık ve seçeneklerin biçimiyle cevap ver.
+Bir soruyu gerçekten bildiğini ya da seçeneklerden kesin çıkarabildiğini düşünüyorsan sure: true, tahmin ediyorsan sure: false yaz.
+YANIT: Yalnız JSON dizisi: [{"q": 1, "answer": "B", "sure": false}]. Kod çiti yok.
+"""
+
+
+def build_cold(items: list[dict], lang: str) -> str:
+    qs = []
+    for i, it in enumerate(items, 1):
+        qs.append(f"{i}. {it['stem_' + lang]}\n" + "\n".join(f"   {'ABCD'[k]}) {o}" for k, o in enumerate(it["_shown"])))
+    return "SORULAR:\n" + "\n\n".join(qs)
 
 
 def build_rewrite(item: dict, problem: str, slide_md: str, langs: list[str]) -> str:
