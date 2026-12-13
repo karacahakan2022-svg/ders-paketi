@@ -102,6 +102,11 @@ def toolkit_config(course: dict, profile: CourseProfile, owner: dict, inst: dict
     return cfg
 
 
+def a11y_lang(langs: list[str]) -> str:
+    """Belgenin ana dili: Türkçe varsa tr-TR (TR-EN sunumda Türkçe önce gelir), yalnız İngilizcede en-GB."""
+    return "tr-TR" if "tr" in langs else "en-GB"
+
+
 class Workspace:
     """Araç kutusunun işe özel kopyası; ders.json burada durur."""
 
@@ -112,6 +117,13 @@ class Workspace:
         (self.dir / "ders.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
         for d in ("src", "json", "out"):
             (self.dir / d).mkdir()
+        self.lang = "tr-TR"  # belge dili; yalnız İngilizce çıktıda en-GB
+        self.a11y: dict = {"alt_added": 0, "pdfs": {}}
+
+    def a11y_report(self, contrast: dict | None = None) -> dict:
+        pdfs = self.a11y["pdfs"]
+        return {"pdf_tagged": sum(1 for v in pdfs.values() if v), "pdf_total": len(pdfs), "lang": self.lang,
+                "alt_added": self.a11y["alt_added"], "contrast": contrast}
 
     def run(self, *args: str, timeout: int = 300, check: bool = True) -> str:
         r = subprocess.run([sys.executable, *args], cwd=self.dir, capture_output=True, text=True, timeout=timeout)
@@ -121,13 +133,19 @@ class Workspace:
         return r.stdout
 
     def soffice_pdf(self, path: Path) -> Path:
+        """Erişilebilir PDF: önce kaynak dosyaya alt metin ve dil yazılır, PDF etiketli (PDF/UA) üretilir,
+        sonra katalog dili eklenir. Sonuçlar self.a11y'de toplanır."""
+        from . import erisilebilirlik as a11y
+        self.a11y["alt_added"] += a11y.fix_office(path, self.lang)
         r = subprocess.run(["soffice", "--headless", "--norestore", f"-env:UserInstallation=file://{self.dir}/lo",
-                            "--convert-to", "pdf", "--outdir", str(path.parent), str(path)],
+                            "--convert-to", a11y.pdf_filter(path), "--outdir", str(path.parent), str(path)],
                            capture_output=True, text=True, timeout=300)
         pdf = path.with_suffix(".pdf")
         if not pdf.exists():
             log.error("soffice: %s %s", r.stdout, r.stderr)
             raise ProduceError("PDF üretilemedi.")
+        res = a11y.finish_pdf(pdf, self.lang)
+        self.a11y["pdfs"][pdf.name] = res["tagged"]
         return pdf
 
     def close(self) -> None:
@@ -226,13 +244,23 @@ def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, lis
     return "\n\n".join(parts), used
 
 
-def course_accent(profile: CourseProfile) -> str | None:
+def course_accent(profile: CourseProfile, report: dict | None = None) -> str | None:
+    """Kurumun ana rengi; beyaz zeminde 4,5:1 kontrastı tutmuyorsa koyulaştırılmış hâli (WCAG AA)."""
     if profile.formats.get("sunum", "oto") != "standart":
         eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
     else:
         eff = formats.effective(None)
     accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
-    return accent.lstrip("#").upper() if accent else None
+    if not accent:
+        return None
+    from . import erisilebilirlik as a11y
+    try:
+        res = a11y.safe_accent(accent)
+    except ValueError:
+        return None
+    if report is not None:
+        report.update(res)
+    return res["color"]
 
 
 # --- Ana iş ------------------------------------------------------------------------------
@@ -256,11 +284,13 @@ def produce(job: dict, step) -> dict:
     instruction = (payload.get("instruction") or "").strip()[:2000]
 
     inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s", (profile.institution_id,)) if profile.institution_id else None
-    accent = course_accent(profile)
+    contrast: dict = {}
+    accent = course_accent(profile, contrast)
 
     cfg = toolkit_config(course, profile, owner, inst, accent)
     cfg["refs_placement"] = st["refs_placement"]
     ws = Workspace(cfg)
+    ws.lang = a11y_lang(langs)
     usage = llm.Usage()
     pdict = profile.model_dump()
     try:
@@ -363,7 +393,8 @@ def produce(job: dict, step) -> dict:
         summary = f"{week}. hafta sürüm {version}: {pages} sayfa ({layout}), " + \
                   (f"{len(findings)} denetim bulgusu kaldı" if findings else "denetim temiz") + \
                   (f", {len(verify)} olgu doğrulanmalı" if verify else "") + \
-                  (f"; {fsum['total']} olgunun {fsum['sourced']} tanesi kaynağında bulundu" if fsum["total"] else "")
+                  (f"; {fsum['total']} olgunun {fsum['sourced']} tanesi kaynağında bulundu" if fsum["total"] else "") + \
+                  ("; kurum rengi okunurluk için koyulaştırıldı" if contrast.get("changed") else "")
         db.execute(
             "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
             (course["id"], course["owner_id"], instruction or f"{week}. haftayı üret", summary,
@@ -371,7 +402,7 @@ def produce(job: dict, step) -> dict:
         )
         return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
                 "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "facts": fsum,
-                "outputs": outs, "usage": usage.as_dict()}
+                "a11y": ws.a11y_report(contrast or None), "outputs": outs, "usage": usage.as_dict()}
     finally:
         ws.close()
 
@@ -416,6 +447,7 @@ def apply_videos(job: dict, step) -> dict:
                        (profile.institution_id,)) if profile.institution_id else None
     accent = course_accent(profile)
     ws = Workspace(toolkit_config(course, profile, owner, inst, accent))
+    ws.lang = a11y_lang({"TR": ["tr"], "EN": ["en"]}.get(draft["language_layout"], ["tr", "en"]))
     try:
         step("Videolar sunuma işleniyor")
         pptx = ws.dir / "out" / outs["pptx"]["filename"]

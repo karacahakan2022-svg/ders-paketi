@@ -1,3 +1,4 @@
+from pathlib import Path
 """2. aşama: haftalık sunum ve anlatım notu (sahte model, gerçek araç kutusu ve LibreOffice)."""
 import os
 import zipfile
@@ -60,13 +61,20 @@ def test_produce_week_bilingual(client):
     assert client.get(f"/api/outputs/{pptx['id']}/download", headers=h("tok-b")).status_code == 404
     # dosyada araç izi yok, yazar öğretim elemanı
     path = os.path.join("/tmp/dp-test-storage", "ders-paketi") if os.path.isdir("/tmp/dp-test-storage/ders-paketi") else "/tmp/dp-test-storage"
-    found = [os.path.join(dp, f) for dp, _, fs in os.walk(path) for f in fs if f == pptx["filename"]]
+    found = [os.path.join(dp, f) for dp, _, fs in os.walk(path) for f in fs if f == pptx["filename"] and cid in dp]
     assert found
     with zipfile.ZipFile(found[0]) as z:
         core = z.read("docProps/core.xml").decode()
         app_xml = z.read("docProps/app.xml").decode()
     instr = client.get(f"/api/courses/{cid}", headers=h()).json()["profile"]["instructor"]
     assert f"<dc:creator>{instr}<" in core and "python-pptx" not in core and "PowerPoint" in app_xml
+    # erişilebilirlik: PDF etiketli ve Türkçe, sunumda belge dili yazılı
+    from app import erisilebilirlik as a11y
+    pdf_name = next(o["filename"] for o in d["outputs"] if o["doc"] == "sunum" and o["fmt"] == "pdf")
+    pdf_path = [os.path.join(dp, f) for dp, _, fs in os.walk(path) for f in fs if f == pdf_name and cid in dp][0]
+    chk = a11y.check_pdf(Path(pdf_path))
+    assert chk["tagged"] and chk["lang"] == "tr-TR" and chk["title"]
+    assert "<dc:language>tr-TR<" in core
     # ikinci üretim yeni sürüm
     r = client.post(f"/api/courses/{cid}/weeks/3/produce", json={"settings": {"language_layout": "TR"}}, headers=h())
     assert r.status_code == 201

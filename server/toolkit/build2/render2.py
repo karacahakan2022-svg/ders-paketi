@@ -347,7 +347,9 @@ def slide_blocks(prs, s, page_no, lang):
             fy = y + 0.05 + th * 0.85 + 0.15   # the table estimate runs about 15 percent long
             fh = min(fw * ih / iw, BODY_BOTTOM - fy - cap_h)
             fw2 = fh * iw / ih
-            slide.shapes.add_picture(fpath, Inches(tx + (fw - fw2) / 2), Inches(fy), Inches(fw2), Inches(fh))
+            pic = slide.shapes.add_picture(fpath, Inches(tx + (fw - fw2) / 2), Inches(fy), Inches(fw2), Inches(fh))
+            if fcap:  # alt text for screen readers and tagged PDF
+                pic._element.nvPicPr.cNvPr.set("descr", fcap[:250])
             if fcap:
                 add_text(slide, tx, fy + fh + 0.02, fw, cap_h, fcap, size=11, bold=True, color=TH["acc"])
     elif table and s["blocks"]:

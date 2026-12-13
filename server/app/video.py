@@ -279,6 +279,7 @@ def insert_slides(pptx_path, videos: list[dict], layout: str, accent: str | None
             pic = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(tx), Inches(ty), Inches(tw), Inches(th))
             pic.fill.solid(); pic.fill.fore_color.rgb = RGBColor(0xE9, 0xED, 0xF2); pic.line.fill.background()
         pic.click_action.hyperlink.address = v["url"]
+        pic._element.find(".//{*}cNvPr").set("descr", f"YouTube video: {(v.get('title') or '')[:200]}")
         play = s.shapes.add_shape(MSO_SHAPE.ISOSCELES_TRIANGLE, Inches(tx + tw / 2 - 0.45), Inches(ty + th / 2 - 0.5),
                                   Inches(1.0), Inches(0.9))
         play.rotation = 90

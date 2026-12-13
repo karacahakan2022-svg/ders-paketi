@@ -124,6 +124,15 @@ Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
 profile uydurur. Sonuç `jobs.result.suggestion`; profile yazılmaz, hoca formda alan alan seçip işler ve kaydeder.
 Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 
+## Erişilebilir çıktılar
+
+Bütün PDF'ler (sunum, anlatım notu, sınav, quiz, ödev) `Workspace.soffice_pdf` üzerinden üretilir ve `app/erisilebilirlik.py` şu adımları uygular:
+
+- Dönüştürmeden önce pptx ve docx dosyasına eksik alt metin yazılır (görselin altındaki "Şekil" başlığı, yoksa sayfa başlığı; video küçük resmi "YouTube video: başlık"). Belge dili `tr-TR`, yalnız İngilizce çıktıda `en-GB`.
+- LibreOffice etiketli PDF üretir (`UseTaggedPDF`, `PDFUACompliance`, yer imleri); pikepdf katalog dilini ve başlığın pencere adında gösterilmesini yazar.
+- Kurum rengi beyaz zeminde 4,5:1 kontrastı (WCAG 2.2 AA) tutmuyorsa ton korunarak koyulaştırılır; karar kaydına "kurum rengi okunurluk için koyulaştırıldı" yazılır.
+- Hafta sonucunda `a11y` alanı: etiketli PDF sayısı, belge dili, eklenen alt metin, kontrast oranı.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.
