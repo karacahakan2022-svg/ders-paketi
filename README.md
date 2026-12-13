@@ -91,3 +91,8 @@ Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan,
 - Kayıtlı bölüm dışındaki ders için hoca onayı (`outside_dept_ok`) istenir.
 - Ödeme altyapısı gelene kadar yönetici plan ve kredi verir: `POST /api/admin/credits {"email", "plan"?, "delta"?, "note"?}` (yönetici `ADMIN_EMAILS`).
 - Migration `0006_kota_kredi.sql`.
+
+## Pilot ölçümü
+
+- Pilotta (Bahar 2027) `render.yaml` API servisine `DEFAULT_PLAN=kurum` koyar; satışa geçince değiştirilir.
+- Hoca her hafta ve sınav sürümünün altında "elle ne kadar sürerdi" ve "düzeltmek ne kadar sürdü" bildirir (`time_feedback`, `POST /api/feedback`). Kazanılan süre Hesabım'da, bütün hocaların raporu `GET /api/admin/pilot`'ta. Migration `0007_pilot_olcum.sql`.

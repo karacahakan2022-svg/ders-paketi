@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/settings'
 import { Stepper } from '../components/Stepper'
+import { TimeFeedback } from '../components/TimeFeedback'
 import type { OutputFile, Settings, WeekDraft, WeekRow } from '../lib/types'
 import { useCourse } from './CourseLayout'
 
@@ -78,6 +79,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
         </div>
       </div>
       {d && !busy && (d.to_verify.length > 0 || d.findings.length > 0) && <Review d={d} />}
+      {d && !busy && <div className="fb-wrap"><TimeFeedback kind="hafta" draftId={d.id} guess={300} /></div>}
       {open && <ProducePanel courseId={courseId} week={r.week} defaults={defaults} last={d} onStarted={onStarted} />}
     </li>
   )

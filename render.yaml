@@ -21,6 +21,9 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
+      # Pilot (Bahar 2027): hocalar kotaya takılmasın; satışa geçince "tek" yapılır ya da silinir
+      - key: DEFAULT_PLAN
+        value: kurum
       - key: STORAGE_BUCKET
         value: ders-paketi
   - type: worker

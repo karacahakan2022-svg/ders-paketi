@@ -5,7 +5,7 @@ import logging
 import re
 import uuid
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -411,6 +411,46 @@ def admin_credits(body: CreditGrant, user: User = Depends(current_user)) -> dict
         db.execute("insert into public.credit_ledger(owner_id, delta, reason, ref) values (%s,%s,'yukleme',%s)",
                    (target["id"], body.delta, body.note[:200]))
     return kota.usage(target["id"])
+
+
+class FeedbackIn(BaseModel):
+    kind: Literal["hafta", "sinav"]
+    draft_id: str
+    minutes_manual: int = Field(ge=0, le=6000)
+    minutes_review: int = Field(ge=0, le=6000)
+    quality: int | None = Field(default=None, ge=1, le=5)
+    note: str = Field(default="", max_length=1000)
+
+
+@app.post("/api/feedback", status_code=201)
+def time_feedback(body: FeedbackIn, user: User = Depends(current_user)) -> dict:
+    """Pilot ölçümü: hoca bir sürümün elle ne kadar süreceğini ve düzeltmenin ne kadar sürdüğünü bildirir."""
+    did = _uuid_or_none(body.draft_id)
+    table = "week_drafts" if body.kind == "hafta" else "exam_drafts"
+    d = db.fetchone(f"select course_id::text from public.{table} where id=%s and owner_id=%s", (did, user.id))
+    if not d:
+        raise HTTPException(404, "Sürüm bulunamadı.")
+    db.execute(
+        """insert into public.time_feedback(owner_id, course_id, kind, draft_id, minutes_manual, minutes_review, quality, note)
+           values (%s,%s,%s,%s,%s,%s,%s,%s)
+           on conflict (owner_id, draft_id) do update set minutes_manual=excluded.minutes_manual,
+               minutes_review=excluded.minutes_review, quality=excluded.quality, note=excluded.note, created_at=now()""",
+        (user.id, d["course_id"], body.kind, did, body.minutes_manual, body.minutes_review, body.quality, body.note.strip()),
+    )
+    return kota.time_saved(user.id)
+
+
+@app.get("/api/admin/pilot")
+def pilot_report(user: User = Depends(current_user)) -> dict:
+    """Pilot raporu: bütün hocaların toplamı ve hoca başına kazanılan süre."""
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici.")
+    rows = db.fetchall(
+        """select u.email, u.full_name, count(f.id) as feedback, coalesce(sum(f.minutes_manual - f.minutes_review), 0) as saved_min,
+                  avg(f.quality)::float as quality
+           from public.app_users u left join public.time_feedback f on f.owner_id = u.id
+           group by u.id order by saved_min desc""")
+    return {"total": kota.time_saved(), "users": rows}
 
 
 def _producible(course: dict) -> None:

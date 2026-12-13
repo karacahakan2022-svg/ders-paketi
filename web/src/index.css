@@ -321,3 +321,10 @@ html { scroll-behavior: smooth; }
 .ledger { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
 .ledger th, .ledger td { text-align: left; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--rule); }
 .ledger td:last-child, .ledger th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.fb-wrap { margin: 0 1rem 0.75rem 4rem; }
+.feedback { margin: 0; }
+.feedback summary { color: var(--sea-dark); }
+.feedback-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin-top: 0.5rem; }
+.feedback-row label { display: grid; gap: 0.25rem; font-size: 0.8125rem; }
+.feedback-row input { width: 8rem; }
+@media (max-width: 640px) { .fb-wrap { margin-left: 1rem; } }
