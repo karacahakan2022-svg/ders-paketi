@@ -13,6 +13,7 @@ for i, page in enumerate(root.iter("page"), 1):
         y = float(line.get("yMax"))
         t = " ".join(w.text or "" for w in line.iter("word")).strip()
         if re.fullmatch(r"\d{1,3}", t): continue  # page number footer
+        if t.startswith(("Kaynak:", "Source:")): continue  # Ders Paketi: sayfa altı kaynak satırı
         if y > ymax:
             ymax = y; txt = " ".join(w.text or "" for w in line.iter("word"))[:60]
     inch = ymax / 72.0 if ph > 600 else ymax / ph * 7.5

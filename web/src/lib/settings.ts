@@ -1,5 +1,14 @@
 // Üretim ayarlarının seçenekleri: ders profili ve haftalık üretim ekranı birlikte kullanır.
 
+const REFS_GROUP = {
+  key: 'refs_placement' as const, legend: 'Kaynakların yeri', def: 'oto',
+  options: [
+    { v: 'son_sayfa', label: 'Son sayfada', text: 'Kaynakça sunumun sonunda ayrı sayfada. Sayfalar sade kalır.' },
+    { v: 'sayfa_alti', label: 'Sayfa altında', text: 'Her sayfanın altında kısa atıf (yazar, yıl).' },
+    { v: 'gizli', label: 'Gizli', text: 'Sunumda kaynak görünmez; kaynaklar anlatım notunda kalır.' },
+  ],
+}
+
 export const SETTINGS = [
   {
     key: 'narration' as const, legend: 'Anlatım', def: 'oto',
@@ -25,6 +34,7 @@ export const SETTINGS = [
       { v: 'cok', label: 'Çok', text: 'Daha çok veri, tablo ve mevzuat ayrıntısı.' },
     ],
   },
+  REFS_GROUP,
 ]
 
 export const LANGS = [
@@ -36,5 +46,5 @@ export const SLIDES = ['oto', 6, 10, 12, 20, 24] as const
 
 export const LABEL: Record<string, string> = {
   sade: 'Sade', standart: 'Standart', akademik: 'Akademik', ozet: 'Özet', dengeli: 'Dengeli', derin: 'Derin',
-  az: 'Az', orta: 'Orta', cok: 'Çok', TR: 'Türkçe', EN: 'İngilizce', 'TR-EN': 'TR-EN iki dilli',
+  az: 'Az', orta: 'Orta', cok: 'Çok', son_sayfa: 'Son sayfada', sayfa_alti: 'Sayfa altında', gizli: 'Gizli', TR: 'Türkçe', EN: 'İngilizce', 'TR-EN': 'TR-EN iki dilli',
 }

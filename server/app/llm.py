@@ -16,6 +16,7 @@ log = logging.getLogger("llm")
 WRITER_MODEL = os.environ.get("WRITER_MODEL", "claude-opus-5-5")
 WRITER_EFFORT = os.environ.get("WRITER_EFFORT", "high")
 MAX_TOKENS = int(os.environ.get("WRITER_MAX_TOKENS", "64000"))
+SOLVER_MODEL = os.environ.get("SOLVER_MODEL", "claude-sonnet-5-5")   # kör çözüm
 
 
 class LLMError(RuntimeError):
@@ -52,7 +53,7 @@ def _anthropic():
     return _client
 
 
-def write(system: str, user: str, usage: Usage, task: str = "") -> str:
+def write(system: str, user: str, usage: Usage, task: str = "", model: str | None = None, effort: str | None = None) -> str:
     """Tek bir yazım çağrısı; yanıtın düz metnini döndürür."""
     if fake():
         usage.calls += 1
@@ -60,11 +61,11 @@ def write(system: str, user: str, usage: Usage, task: str = "") -> str:
         return _fake(task, user)
     client = _anthropic()
     with client.beta.messages.stream(
-        model=WRITER_MODEL,
+        model=model or WRITER_MODEL,
         max_tokens=MAX_TOKENS,
         system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": user}],
-        output_config={"effort": WRITER_EFFORT},
+        output_config={"effort": effort or WRITER_EFFORT},
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
     ) as stream:
@@ -87,6 +88,12 @@ def write(system: str, user: str, usage: Usage, task: str = "") -> str:
 
 def _fake(task: str, user: str) -> str:
     week = int(re.search(r"HAFTA_NO:\s*(\d+)", user).group(1)) if re.search(r"HAFTA_NO:\s*(\d+)", user) else 1
+    if task == "exam_fix":
+        return "[]"
+    if task.startswith("exam"):
+        return _fake_exam(user)
+    if task == "blind":
+        return "[]"
     if task in ("tr", "fix_tr"):
         src = (TOOLKIT_DIR / "sablon" / "ornek_hafta_TR.md").read_text(encoding="utf-8")
     elif task in ("en", "fix_en"):
@@ -94,4 +101,23 @@ def _fake(task: str, user: str) -> str:
     else:
         return ""
     src = re.sub(r"^week: \d+", f"week: {week}", src, count=1, flags=re.M)
+    # ilk içerik sayfasına kaynak satırı (sayfa altı kaynak seçeneğini sınamak için)
+    src = re.sub(r"^(num: .+)$", r"\1\nsource: " + ("TÜİK (2025)" if task in ("tr", "fix_tr") else "TurkStat (2025)"), src, count=1, flags=re.M)
     return src
+
+
+def _fake_exam(user: str) -> str:
+    """Sahte sınav öğeleri: örnek öğeleri istenen hafta ve sayıya çoğaltır."""
+    import json
+    plan = json.loads(re.search(r"DAĞILIM_JSON: (\{.*\})", user).group(1))
+    d = json.loads((TOOLKIT_DIR / "sablon" / "ornek_sinav_ogeleri_W03.json").read_text(encoding="utf-8"))
+    pool = d["V"] + d["F"]
+    out, k = [], 0
+    for wk, n in plan.items():
+        for i in range(n):
+            it = dict(pool[k % len(pool)]); k += 1
+            it["week"] = wk
+            it["basis"] = f"W{wk}/{i + 1}"
+            it["numeric"] = False
+            out.append(it)
+    return json.dumps(out, ensure_ascii=False)

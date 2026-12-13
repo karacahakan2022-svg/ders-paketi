@@ -1,0 +1,81 @@
+"""3. aşama: A/B sınav ve cevap anahtarı (sahte model, gerçek kitapçık betiği ve LibreOffice)."""
+import os
+import zipfile
+
+import docx
+
+from app import worker
+from app.sinav_prompts import distribute
+from tests.conftest import h
+
+os.environ["LLM_FAKE"] = "1"
+
+
+def _drain():
+    while worker.run_one():
+        pass
+
+
+def _piri_reis_course(client, tok="tok-pr"):
+    insts = client.get("/api/institutions", headers=h(tok)).json()
+    pr = next(i for i in insts if i["name"] == "Piri Reis Üniversitesi")
+    units = client.get(f"/api/institutions/{pr['id']}/units", headers=h(tok)).json()
+    iibf = next(f for f in units if f["name"] == "İktisadi ve İdari Bilimler Fakültesi")
+    dep = iibf["departments"][0]
+    r = client.put("/api/me", headers=h(tok), json={"full_name": "Deneme Hoca", "title": "Dr.", "institution_id": pr["id"],
+                                                     "faculty_id": iibf["id"], "department_id": dep["id"]})
+    assert r.status_code == 200, r.text
+    body = {"code": "LOJ 400", "name_tr": "Lojistik Yönetimi", "name_en": "Logistics Management", "term": "2027 Bahar",
+            "profile": {"term_start": "2027-02-15", "exam_language": "en",
+                        "assessments": [{"kind": "vize", "weeks": [1, 2, 3, 4], "weight": 40, "date": "2027-04-06", "questions": 8},
+                                        {"kind": "final", "weight": 60}]}}
+    r = client.post("/api/courses", json=body, headers=h(tok))
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_distribute():
+    assert distribute(["01", "02", "03"], 8) == {"01": 2, "02": 3, "03": 3}
+    assert sum(distribute([f"{i:02d}" for i in range(1, 15)], 20).values()) == 20
+
+
+def test_exam_flow(client):
+    cid = _piri_reis_course(client)
+    # haftalar hazırlanmadan sınav hazırlanamaz
+    r = client.post(f"/api/courses/{cid}/exams/V/produce", json={}, headers=h("tok-pr"))
+    assert r.status_code == 409 and "1, 2, 3, 4" in r.json()["detail"]
+    for w in (1, 2, 3, 4):
+        assert client.post(f"/api/courses/{cid}/weeks/{w}/produce", json={}, headers=h("tok-pr")).status_code == 201
+    _drain()
+    info = client.get(f"/api/courses/{cid}/exams", headers=h("tok-pr")).json()
+    assert info["drafted_weeks"] == [1, 2, 3, 4] and info["langs"] == ["tr", "en"] and info["student_lang"] == "en"
+    v = info["exams"][0]
+    assert v["defaults"]["weeks"] == [1, 2, 3, 4] and v["defaults"]["questions"] == 8
+    assert client.post(f"/api/courses/{cid}/exams/V/produce", json={"questions": 7}, headers=h("tok-pr")).status_code == 422
+    r = client.post(f"/api/courses/{cid}/exams/V/produce", json={"minutes": 45}, headers=h("tok-pr"))
+    assert r.status_code == 201, r.text
+    assert client.post(f"/api/courses/{cid}/exams/V/produce", json={}, headers=h("tok-pr")).status_code == 409
+    _drain()
+    info = client.get(f"/api/courses/{cid}/exams", headers=h("tok-pr")).json()
+    v = info["exams"][0]
+    assert v["job"]["status"] == "bitti", v["job"]
+    d = v["draft"]
+    assert d["version"] == 1
+    names = sorted(o["filename"] for o in d["outputs"] if o["fmt"] == "docx")
+    # öğrenci kitapçığı yalnız sınav dilinde (EN), cevaplı nüshalar iki dilde
+    assert names == ["LOJ400_Midterm_Booklet_A_EN.docx", "LOJ400_Midterm_Booklet_A_EN_Answer_Key.docx",
+                     "LOJ400_Midterm_Booklet_B_EN.docx", "LOJ400_Midterm_Booklet_B_EN_Answer_Key.docx",
+                     "LOJ400_Vize_Kitapcik_A_TR_Cevapli.docx", "LOJ400_Vize_Kitapcik_B_TR_Cevapli.docx"]
+    assert len([o for o in d["outputs"] if o["fmt"] == "pdf"]) == 6
+    # Piri Reis İİBF: resmî sınav kapağı (FR.İBF.16) öğrenci kitapçığında, süre 45 dakika, 8 soru
+    stu = next(o for o in d["outputs"] if o["filename"] == "LOJ400_Midterm_Booklet_A_EN.docx")
+    path = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == stu["filename"] and "sinavlar" in dp),
+               key=os.path.getmtime)
+    text = "\n".join(p.text for p in docx.Document(path).paragraphs)
+    cells = "\n".join(c.text for t in docx.Document(path).tables for r in t.rows for c in r.cells)
+    hdr = "\n".join(c.text for r in docx.Document(path).sections[0].header.tables[0].rows for c in r.cells)
+    assert "BOOKLET A" in text and "45 minutes" in cells and "8 Questions   |   BOOKLET A" in cells and "LOGISTICS MANAGEMENT" in hdr
+    with zipfile.ZipFile(path) as z:
+        assert "Dr. Deneme Hoca" in z.read("docProps/core.xml").decode()
+    dec = client.get(f"/api/courses/{cid}/decisions", headers=h("tok-pr")).json()
+    assert any(x["summary"].startswith("Vize sürüm 1: 8 soru") for x in dec)

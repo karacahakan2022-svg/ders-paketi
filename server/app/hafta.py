@@ -39,6 +39,7 @@ SETTING_CHOICES = {
     "treatment": {"ozet", "dengeli", "derin"},
     "density": {"az", "orta", "cok"},
     "slides_per_week": {6, 10, 12, 20, 24},
+    "refs_placement": {"gizli", "sayfa_alti", "son_sayfa"},
 }
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -248,6 +249,7 @@ def produce(job: dict, step) -> dict:
     accent = accent.lstrip("#").upper() if accent else None
 
     cfg = toolkit_config(course, profile, owner, inst, accent)
+    cfg["refs_placement"] = st["refs_placement"]
     ws = Workspace(cfg)
     usage = llm.Usage()
     pdict = profile.model_dump()

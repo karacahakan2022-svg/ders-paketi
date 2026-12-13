@@ -63,3 +63,15 @@ cd web && npm ci && npm run build
 - Tek dilli (TR ya da EN) haftalar için `render2.py`, `notes2.py` ve `check2.py` ikinci dosya yerine `-` alır.
 - Her üretim `week_drafts` tablosunda yeni sürümdür; dosyalar `outputs` tablosunda, indirme imzalı bağlantıyla.
 - Ortam değişkenleri (işçi): `ANTHROPIC_API_KEY` (zorunlu), `WRITER_MODEL` (varsayılan `claude-opus-5-5`), `WRITER_EFFORT` (varsayılan `high`). Yerel deneme ve testlerde `LLM_FAKE=1` model çağırmaz, araç kutusunun örnek haftasını kullanır.
+
+## Sınav (3. aşama)
+
+- Vize ve final yalnız hazırlanmış haftaların sunumlarından yazılır (`server/app/sinav.py`, `sinav_prompts.py`). Soru sayısı 8-40 (dördün katı), süre 20-180 dakika.
+- Akış: yazım (Opus) → biçim ve uzunluk denetimi → kör çözüm (Sonnet, sunumu görmeden, seçenekler karıştırılmış) → yanlış/kararsız sorular bir kez yeniden yazılır → `toolkit/build/exam_paper.py` A/B kitapçık ve cevap anahtarı → PDF.
+- Kurumun sınav şablonu varsa kapağı o doldurulur (Piri Reis Rev01 desteklenir), yoksa genel kapak.
+- Veri: `exam_drafts` (sürümler, sorular, kör çözüm sonucu), dosyalar `outputs` (`doc` = sinav | cevap_anahtari, `variant` = A-EN gibi). Migration `0004_sinav.sql`.
+- Uç noktalar: `GET /api/courses/{id}/exams`, `POST /api/courses/{id}/exams/{V|F}/produce`.
+
+## Kaynakların yeri
+
+Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.

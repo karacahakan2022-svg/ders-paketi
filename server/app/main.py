@@ -584,7 +584,7 @@ def test_job(course_id: str, user: User = Depends(current_user)) -> dict:
 
 # --- Haftalık üretim (2. aşama) ------------------------------------------------------
 
-MAX_ACTIVE_JOBS = 3
+MAX_ACTIVE_JOBS = 16   # kuyrukta bekleyebilecek iş; işçi sırayla yürütür
 
 
 class ProduceIn(BaseModel):
@@ -680,7 +680,7 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
         if any(r["course_id"] == course_id and r["week"] == week for r in busy):
             raise HTTPException(409, "Bu hafta zaten hazırlanıyor.")
         if len(busy) >= MAX_ACTIVE_JOBS:
-            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} hafta hazırlanabilir. Biri bitince yeniden deneyin.")
+            raise HTTPException(429, f"Kuyrukta en çok {MAX_ACTIVE_JOBS} iş bekleyebilir. Biri bitince yeniden deneyin.")
         job = c.execute(
             """insert into public.jobs(course_id, owner_id, kind, week, payload)
                values (%s,%s,'hafta',%s,%s) returning id::text, kind, status, step, week, created_at""",
@@ -704,3 +704,92 @@ def download_output(output_id: str, user: User = Depends(current_user)) -> dict:
     if not row:
         raise HTTPException(404, "Dosya bulunamadı.")
     return {"url": storage().signed_url(row["storage_path"], row["filename"]), "filename": row["filename"]}
+
+
+# --- Sınavlar (3. aşama) ---------------------------------------------------------------
+
+class ExamIn(BaseModel):
+    weeks: list[int] = Field(default_factory=list)
+    questions: int | None = None
+    date: str | None = None
+    minutes: int | None = None
+    instruction: str = Field(default="", max_length=2000)
+
+
+def _drafted_weeks(course_id: str) -> list[int]:
+    return [r["week"] for r in db.fetchall(
+        "select distinct week from public.week_drafts where course_id=%s order by week", (course_id,))]
+
+
+@app.get("/api/courses/{course_id}/exams")
+def list_exams(course_id: str, user: User = Depends(current_user)) -> dict:
+    from .sinav import exam_defaults, exam_langs
+    course = _course_out(_own_course(course_id, user))
+    prof = CourseProfile.model_validate(course["profile"])
+    drafted = _drafted_weeks(course_id)
+    drafts = db.fetchall(
+        """select distinct on (exam) id::text, exam, version, settings, blind, findings, created_at
+           from public.exam_drafts where course_id=%s order by exam, version desc""",
+        (course_id,),
+    )
+    jobs = db.fetchall(
+        """select distinct on (exam) id::text, exam, status, step, error, created_at, finished_at
+           from public.jobs where course_id=%s and kind='sinav' order by exam, created_at desc""",
+        (course_id,),
+    )
+    outs: dict[str, list[dict]] = {}
+    if drafts:
+        for r in db.fetchall(
+            """select id::text, exam_draft_id::text as did, doc, fmt, filename, size_bytes, variant
+               from public.outputs where exam_draft_id = any(%s::uuid[]) order by doc desc, variant, fmt""",
+            ([d["id"] for d in drafts],),
+        ):
+            outs.setdefault(r.pop("did"), []).append(r)
+    langs, student = exam_langs(prof, course["name_en"])
+    res = {"drafted_weeks": drafted, "langs": langs, "student_lang": student, "exams": []}
+    for ex in ("V", "F"):
+        d = next((x for x in drafts if x["exam"] == ex), None)
+        if d:
+            d = {**d, "outputs": outs.get(d["id"], [])}
+        res["exams"].append({"exam": ex, "defaults": exam_defaults(prof, ex, drafted), "draft": d,
+                             "job": next((j for j in jobs if j["exam"] == ex), None)})
+    return res
+
+
+@app.post("/api/courses/{course_id}/exams/{exam}/produce", status_code=201)
+def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(current_user)) -> dict:
+    from .hafta import ProduceError
+    from .sinav import final_exam_settings
+    course = _course_out(_own_course(course_id, user))
+    if exam not in ("V", "F"):
+        raise HTTPException(404, "Sınav bulunamadı.")
+    if course["missing"]:
+        raise HTTPException(409, "Üretimden önce ders profilinde şu alanlar gerekli: " + ", ".join(course["missing"]) + ".")
+    drafted = _drafted_weeks(course_id)
+    try:
+        st = final_exam_settings(CourseProfile.model_validate(course["profile"]), exam, drafted, body.model_dump())
+    except ProduceError as e:
+        raise HTTPException(422, str(e))
+    missing = [w for w in st["weeks"] if w not in drafted]
+    if missing:
+        raise HTTPException(409, "Sorular haftaların sunumlarından yazılır. Önce şu haftaları hazırlayın: " + ", ".join(map(str, missing)) + ".")
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        busy = c.execute(
+            "select course_id::text, kind, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+        ).fetchall()
+        if any(r["course_id"] == course_id and r["kind"] == "sinav" and r["exam"] == exam for r in busy):
+            raise HTTPException(409, "Bu sınav zaten hazırlanıyor.")
+        if len(busy) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, exam, payload)
+               values (%s,%s,'sinav',%s,%s) returning id::text, kind, status, step, exam, created_at""",
+            (course_id, user.id, exam, Jsonb({"exam": exam, "settings": {k: v for k, v in st.items() if k != "weight"},
+                                              "instruction": body.instruction.strip()})),
+        ).fetchone()
+        c.commit()
+    name = "Vize" if exam == "V" else "Final"
+    _log_decision(course_id, user, body.instruction.strip() or f"{name} sınavını hazırla",
+                  f"Üretim kuyruğa alındı: {st['questions']} soru, haftalar {', '.join(map(str, st['weeks']))}", job_id=job["id"])
+    return {**job, "settings": st}
