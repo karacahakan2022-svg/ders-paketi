@@ -10,7 +10,7 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 ]
 
 const SECTIONS = [
-  ['kunye', 'Künye'], ['dil', 'Dil ve takvim'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
+  ['kunye', 'Künye'], ['dil', 'Takvim ve sınav dili'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
   ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['uslup', 'Üslup'],
 ] as const
@@ -43,6 +43,13 @@ const SETTINGS = [
     ],
   },
 ]
+
+const LANGS = [
+  { v: 'TR' as const, label: 'Türkçe', text: 'Sunum, anlatım notu ve özet yalnız Türkçe.' },
+  { v: 'EN' as const, label: 'İngilizce', text: 'Sunum, anlatım notu ve özet yalnız İngilizce.' },
+  { v: 'TR-EN' as const, label: 'TR-EN iki dilli', text: 'Her slaytın Türkçesi ve İngilizcesi art arda; iki ayrı anlatım notu.' },
+]
+const SLIDES = [6, 10, 12, 20, 24] as const
 
 export function ProfileForm() {
   const { course, setCourse } = useCourse()
@@ -132,13 +139,8 @@ export function ProfileForm() {
           <Field label="Bilgi paketi bağlantısı"><input type="url" value={p.catalog_url} onChange={(e) => set('catalog_url', e.target.value)} placeholder="https://" /></Field>
         </Section>
 
-        <Section id="dil" title="Dil ve takvim" hint="TR-EN düzende sunum çift sayfalıdır: tek sayfalar Türkçe, çift sayfalar İngilizce.">
+        <Section id="dil" title="Takvim ve sınav dili" hint="Ders materyalinin dili Üretim ayarları bölümünde seçilir.">
           <div className="row">
-            <Field label="Ders materyalinin dili" className="w-term">
-              <select value={p.language_layout} onChange={(e) => set('language_layout', e.target.value as Profile['language_layout'])}>
-                <option value="TR-EN">TR-EN</option><option value="TR">Yalnız Türkçe</option><option value="EN">Yalnız İngilizce</option>
-              </select>
-            </Field>
             <Field label="Sınav dili" className="w-term">
               <select value={p.exam_language} onChange={(e) => set('exam_language', e.target.value as Profile['exam_language'])}>
                 <option value="en">İngilizce</option><option value="tr">Türkçe</option>
@@ -250,12 +252,26 @@ export function ProfileForm() {
               })}
             </fieldset>
           ))}
-          <div className="row">
-            <Field label="Haftalık slayt sayısı" className="w-num">
-              <Num value={p.slides_per_week ?? 10} onChange={(v) => set('slides_per_week', Math.min(15, Math.max(6, v ?? 10)))} />
-            </Field>
-          </div>
-          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. 6 ile 15 arasında seçin.</p>
+          <fieldset className="choice">
+            <legend>Dil</legend>
+            {LANGS.map((o) => (
+              <label key={o.v} className={p.language_layout === o.v ? 'on' : ''}>
+                <input type="radio" name="language_layout" checked={p.language_layout === o.v} onChange={() => set('language_layout', o.v)} />
+                <strong>{o.label}</strong>
+                <span>{o.text}</span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="steps">
+            <legend>Haftalık slayt sayısı</legend>
+            {SLIDES.map((n) => (
+              <label key={n} className={(p.slides_per_week ?? 10) === n ? 'on' : ''}>
+                <input type="radio" name="slides_per_week" checked={(p.slides_per_week ?? 10) === n} onChange={() => set('slides_per_week', n)} />
+                {n}
+              </label>
+            ))}
+          </fieldset>
+          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">

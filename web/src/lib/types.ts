@@ -57,7 +57,7 @@ export type Profile = {
   narration?: 'sade' | 'standart' | 'akademik'
   treatment?: 'ozet' | 'dengeli' | 'derin'
   density?: 'az' | 'orta' | 'cok'
-  slides_per_week?: number
+  slides_per_week?: 6 | 10 | 12 | 20 | 24
 }
 
 export type Course = {

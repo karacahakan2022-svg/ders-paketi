@@ -70,7 +70,7 @@ class CourseProfile(BaseModel):
     narration: Literal["sade", "standart", "akademik"] = "standart"     # anlatım
     treatment: Literal["ozet", "dengeli", "derin"] = "dengeli"          # konu işleme
     density: Literal["az", "orta", "cok"] = "orta"                     # bilgi içeriği
-    slides_per_week: int = Field(default=10, ge=6, le=15)              # içerik sayfası sayısı (kapak ve kaynakça hariç)
+    slides_per_week: Literal[6, 10, 12, 20, 24] = 10                   # içerik sayfası sayısı (kapak ve kaynakça hariç)
 
 
 # Üretime başlamadan dolu olması gereken alanlar (ürün tanımı: "eksik alanı sorar, tahmin etmez").
