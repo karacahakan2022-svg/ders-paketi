@@ -29,6 +29,7 @@ Anahtarlar koda ve sohbete yazılmaz; yalnız ilgili panelin ortam değişkenler
 | `VITE_API_URL` | Netlify | Render API adresi, ör. `https://ders-paketi-api.onrender.com` |
 | `VITE_SUPABASE_URL` | Netlify | `SUPABASE_URL` ile aynı |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Netlify | Supabase › API Keys › Publishable key (`sb_publishable_...`) |
+| `AFFILIATE_ADOBE`, `AFFILIATE_SHUTTERSTOCK`, `AFFILIATE_ISTOCK`, `AFFILIATE_CANVA` | Render, API (isteğe bağlı) | Ortaklık programı panelindeki yönlendirme bağlantısı, hedef adres yerine `{url}` yazılır. Hesap açılınca girilir. |
 
 ## Supabase giriş ayarları
 
@@ -133,6 +134,14 @@ Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 - Dil dersin dil düzenine göre (TR, EN ya da TR-EN; iki dilde etiketler "Türkçe / English", içerik iki satır).
 - Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
 - Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
+
+## Fotoğraf sayfaları ve ortaklık bağlantıları
+
+Haftalar ekranında "Fotoğraf ekle" (server/app/fotograf.py, migration 0019 week_photos, partner_clicks).
+Hoca kullanma hakkı olan fotoğrafı yükler (JPEG/PNG/WebP, en çok 15 MB; EXIF ve konum silinir, uzun kenar 2400 px), hangi içerik sayfasından sonra geleceğini, TR/EN başlığını ve kaynak/lisans notunu yazar; hak beyanı zorunlu. Haftada en çok 3 fotoğraf.
+Fotoğraf ayrı bir sayfadır: büyük fotoğraf, altında iki dilde başlık. Kaynak ve lisans sayfaya yazılmaz, kayıtta kalır. Üretimde ve "Sunuma işle" ile (fotograf işi, kredisiz) sunuma girer; iki dilli sunumda seçilen sayfanın İngilizce eşinden sonra gelir.
+Ortaklık bağlantıları: Adobe Stock, Shutterstock, iStock, Canva (ücretli) ve Unsplash, Pexels, Wikimedia Commons (ücretsiz) haftanın konusuyla aranır. AFFILIATE_ADOBE, AFFILIATE_SHUTTERSTOCK, AFFILIATE_ISTOCK, AFFILIATE_CANVA ortam değişkenleri ortaklık programının yönlendirme şablonunu tutar ("{url}" yerine hedef adres); boşsa doğrudan site adresi verilir. Ekranda ortaklık bildirimi yazılıdır; bağlantılar rel="sponsored". Tıklamalar POST /api/partner-clicks ile sayılır, yönetici GET /api/admin/partner-clicks ile görür.
+Uç noktalar: GET/POST /api/courses/{id}/weeks/{w}/photos, POST .../photos/apply, GET /api/photos/{id}/thumb, DELETE /api/photos/{id}.
 
 ## Tema galerisi
 

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef, Theme } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef, Theme, WeekPhotos, WeekPhoto } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -33,6 +33,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(res.status, detail)
   }
   return body as T
+}
+
+async function requestBlobUrl(path: string): Promise<string> {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  const res = await fetch(`${BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) throw new ApiError(res.status, 'Görsel yüklenemedi.')
+  return URL.createObjectURL(await res.blob())
 }
 
 const json = (b: unknown) => JSON.stringify(b)
@@ -89,6 +97,13 @@ export const api = {
   effectiveFormat: (q: { institution_id?: string | null; faculty_id?: string | null; department_id?: string | null }) =>
     request<EffectiveFormat>('/api/formats/effective?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()),
   themes: () => request<Theme[]>('/api/themes'),
+  photos: (cid: string, w: number) => request<WeekPhotos>(`/api/courses/${cid}/weeks/${w}/photos`),
+  addPhoto: (cid: string, w: number, fd: FormData) => request<WeekPhoto>(`/api/courses/${cid}/weeks/${w}/photos`, { method: 'POST', body: fd }),
+  deletePhoto: (id: string) => request<void>(`/api/photos/${id}`, { method: 'DELETE' }),
+  applyPhotos: (cid: string, w: number) => request<Job>(`/api/courses/${cid}/weeks/${w}/photos/apply`, { method: 'POST' }),
+  photoThumb: (id: string) => requestBlobUrl(`/api/photos/${id}/thumb`),
+  partnerClick: (partner: string, course_id: string, week: number) =>
+    request<void>('/api/partner-clicks', { method: 'POST', body: json({ partner, course_id, week }), keepalive: true }),
   assets: () => request<Asset[]>('/api/assets'),
   uploadAsset: (fd: FormData) => request<Asset>('/api/assets', { method: 'POST', body: fd }),
   deleteAsset: (id: string) => request<void>(`/api/assets/${id}`, { method: 'DELETE' }),

@@ -486,3 +486,14 @@ html { scroll-behavior: smooth; }
 .theme-name { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; margin-top: 0.25rem; }
 .theme-name i { width: 0.75rem; height: 0.75rem; border-radius: 2px; display: inline-block; }
 .theme.on .theme-name::after { content: 'Seçili'; margin-left: auto; font-size: 0.75rem; font-weight: 500; color: var(--sea); }
+
+/* Haftanın fotoğrafları */
+.wp-partners { display: grid; gap: 0.375rem; }
+.wp-partners > div { display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; align-items: baseline; }
+.wp-label { font-weight: 600; min-width: 13rem; }
+.wp-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line, #d9dee4); }
+.wp-form label { font-size: 0.8125rem; }
+.wp-wide, .wp-form > label:first-child { grid-column: 1 / -1; }
+.wp-check { grid-column: 1 / -1; display: flex !important; gap: 0.5rem; align-items: center; font-size: 0.875rem !important; }
+.wp-check input { width: auto; margin: 0; accent-color: var(--sea); }
+@media (max-width: 720px) { .wp-form { grid-template-columns: 1fr; } .wp-label { min-width: 0; } }

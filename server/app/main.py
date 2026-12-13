@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -1340,6 +1341,134 @@ def apply_videos(course_id: str, week: int, user: User = Depends(current_user)) 
         ).fetchone()
         c.commit()
     return job
+
+
+# --- Fotoğraflar ve ortaklık bağlantıları ----------------------------------------------
+
+def _photo_out(r: dict) -> dict:
+    return {k: v for k, v in r.items() if k != "storage_path"}
+
+
+def _week_job(course_id: str, week: int, kinds: tuple[str, ...]) -> dict | None:
+    return db.fetchone(
+        """select id::text, kind, status, step, error, created_at from public.jobs
+           where course_id=%s and week=%s and kind = any(%s) order by created_at desc limit 1""", (course_id, week, list(kinds)))
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/photos")
+def list_photos(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    from . import fotograf
+    course = _video_course(course_id, week, user)
+    tr, en = _week_topic(course, week)
+    return {"items": [_photo_out(r) for r in fotograf.week_photos(course["id"], week)], "max": fotograf.MAX_PER_WEEK,
+            "partners": fotograf.partner_links(tr, en), "job": _week_job(course["id"], week, ("fotograf",))}
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/photos", status_code=201)
+async def add_photo(
+    course_id: str, week: int,
+    file: UploadFile = File(...),
+    caption_tr: str = Form(default=""), caption_en: str = Form(default=""),
+    source_note: str = Form(default=""), after_title: str = Form(default=""),
+    rights_confirmed: bool = Form(default=False),
+    user: User = Depends(current_user),
+) -> dict:
+    from . import fotograf
+    course = _video_course(course_id, week, user)
+    if not rights_confirmed:
+        raise HTTPException(422, "Fotoğrafı derste kullanma hakkınız olduğunu onaylamanız gerekiyor.")
+    caption_tr, caption_en = caption_tr.strip()[:160], caption_en.strip()[:160]
+    if not (caption_tr or caption_en):
+        raise HTTPException(422, "Fotoğrafın başlığını yazın.")
+    if not source_note.strip():
+        raise HTTPException(422, "Fotoğrafın kaynağını ve lisansını yazın (sayfada görünmez, kayıtta kalır).")
+    if len(fotograf.week_photos(course["id"], week)) >= fotograf.MAX_PER_WEEK:
+        raise HTTPException(409, f"Bir haftaya en çok {fotograf.MAX_PER_WEEK} fotoğraf eklenebilir.")
+    raw = await file.read(fotograf.MAX_BYTES + 1)
+    if len(raw) > fotograf.MAX_BYTES:
+        raise HTTPException(413, "Fotoğraf 15 MB'tan büyük olamaz.")
+    try:
+        data, w, h = fotograf.normalize(raw)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    pid = str(uuid.uuid4())
+    path = f"{user.id}/{course['id']}/fotograf/{pid}.jpg"
+    storage().put(path, data, "image/jpeg")
+    name = re.sub(r"[^\w.\- ]", "_", (file.filename or "fotograf"))[:120]
+    row = db.fetchone(
+        """insert into public.week_photos(id, course_id, owner_id, week, storage_path, filename, width, height, caption_tr, caption_en,
+                                          source_note, after_title, rights_confirmed)
+           values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true)
+           returning id::text, week, filename, width, height, caption_tr, caption_en, source_note, after_title, created_at""",
+        (pid, course["id"], user.id, week, path, name, w, h, caption_tr, caption_en, source_note.strip()[:500], after_title.strip()[:200]))
+    _log_decision(course["id"], user, f"{week}. haftaya fotoğraf eklendi", caption_tr or caption_en)
+    return row
+
+
+@app.get("/api/photos/{photo_id}/thumb")
+def photo_thumb(photo_id: str, user: User = Depends(current_user)) -> Response:
+    from . import fotograf
+    row = db.fetchone("select storage_path from public.week_photos where id=%s and owner_id=%s", (_uuid_or_none(photo_id), user.id))
+    if not row:
+        raise HTTPException(404, "Fotoğraf bulunamadı.")
+    return Response(fotograf.thumbnail(storage().get(row["storage_path"])), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.delete("/api/photos/{photo_id}", status_code=204)
+def delete_photo(photo_id: str, user: User = Depends(current_user)) -> None:
+    row = db.fetchone("delete from public.week_photos where id=%s and owner_id=%s returning course_id::text, week, storage_path, caption_tr, caption_en",
+                      (_uuid_or_none(photo_id), user.id))
+    if not row:
+        raise HTTPException(404, "Fotoğraf bulunamadı.")
+    storage().delete([row["storage_path"]])
+    _log_decision(row["course_id"], user, f"{row['week']}. haftadan fotoğraf kaldırıldı", row["caption_tr"] or row["caption_en"])
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/photos/apply", status_code=201)
+def apply_photos(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    course = _video_course(course_id, week, user)
+    if not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course["id"], week)):
+        raise HTTPException(409, "Bu hafta henüz üretilmedi; fotoğraflar ilk üretimde sunuma girer.")
+    with db.conn() as c:
+        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor')",
+                     (course["id"], week)).fetchone():
+            raise HTTPException(409, "Bu hafta için süren bir iş var; bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, week, payload) values (%s,%s,'fotograf',%s,%s)
+               returning id::text, kind, status, step, week, created_at""",
+            (course["id"], user.id, week, Jsonb({"week": week})),
+        ).fetchone()
+        c.commit()
+    return job
+
+
+class PartnerClick(BaseModel):
+    partner: str
+    course_id: str | None = None
+    week: int | None = None
+
+
+@app.post("/api/partner-clicks", status_code=204)
+def partner_click(body: PartnerClick, user: User = Depends(current_user)) -> None:
+    """Fotoğraf/tasarım sitesine gidişi sayar (ortaklık gelirinin izlenmesi için; satın alma bilgisi tutulmaz)."""
+    from . import fotograf
+    if body.partner not in fotograf.KEYS:
+        raise HTTPException(422, "Bilinmeyen site.")
+    cid = _uuid_or_none(body.course_id)
+    if cid and not db.fetchone("select 1 from public.courses where id=%s and owner_id=%s", (cid, user.id)):
+        cid = None
+    db.execute("insert into public.partner_clicks(owner_id, course_id, week, partner) values (%s,%s,%s,%s)",
+               (user.id, cid, body.week, body.partner))
+
+
+@app.get("/api/admin/partner-clicks")
+def admin_partner_clicks(days: int = 30, user: User = Depends(current_user)) -> list[dict]:
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici görebilir.")
+    return db.fetchall(
+        """select partner, count(*)::int as clicks, count(distinct owner_id)::int as users from public.partner_clicks
+           where created_at > now() - make_interval(days => %s) group by partner order by clicks desc""", (max(1, min(days, 365)),))
 
 
 # --- Hazır komutlar ---------------------------------------------------------------------
