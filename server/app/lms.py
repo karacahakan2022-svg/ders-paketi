@@ -37,12 +37,14 @@ def mc_points(n_mc: int, opens: list[dict]) -> float:
     return round(max(0.0, 100.0 - open_total) / n_mc, 2)
 
 
-def questions(items: list[dict], opens: list[dict], weeks: list[int], lang: str) -> list[dict]:
-    """A kitapçığının sırasıyla, tek dilde, aktarılacak soru listesi."""
+def questions(items: list[dict], opens: list[dict], weeks: list[int], lang: str, keep_order: bool = False) -> list[dict]:
+    """A kitapçığının sırasıyla (keep_order: verilen sırayla), tek dilde, aktarılacak soru listesi."""
     l = "en" if lang.lower() == "en" else "tr"
     pts = mc_points(len(items), opens)
     out = []
-    for q in kapsam.numbered(items, opens, weeks):
+    seq = ([{"no": str(i), "kind": "mc", **it} for i, it in enumerate(items, 1)]
+           + [{"no": f"Y{i}", "kind": "open", **o} for i, o in enumerate(opens, 1)]) if keep_order else kapsam.numbered(items, opens, weeks)
+    for q in seq:
         base = {
             "no": q["no"], "week": str(q.get("week", "")).zfill(2), "oc": kapsam.norm_oc(q.get("oc")),
             "bloom": kapsam.norm_bloom(q.get("bloom")), "stem": q.get(f"stem_{l}") or q.get("stem_tr") or q.get("stem_en") or "",

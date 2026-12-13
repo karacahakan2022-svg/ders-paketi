@@ -237,3 +237,10 @@ export type Coverage = {
 }
 
 export type DiffKey = 'kolay' | 'orta' | 'zor'
+
+export type QuizFile = { id: string; doc: 'quiz' | 'quiz_anahtari' | 'soru_aktarimi'; fmt: 'docx' | 'pdf' | 'xml' | 'zip'; filename: string; size_bytes: number }
+export type QuizInfo = {
+  draft: { id: string; week: number; version: number; lang: string; review_weeks: number[]; created_at: string;
+    items: { week: string; review: boolean; difficulty: string; stem: string }[]; outputs: QuizFile[] } | null
+  job: { id: string; status: Job['status']; step: string; error: string | null; created_at: string } | null
+}

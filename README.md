@@ -95,6 +95,13 @@ zor ağırlıklı (%20/%40/%40); hedef sayılar `kapsam.diff_targets` ile yazara
 çözücüye (Sonnet, düşük effort) soruları sorar; doğru ve emin çözülen soru "çok kolay olabilir" bulgusu alır (`cold_solved`). Sınav planında
 zorluk dağılımı (yapılan/hedef) ve bu sorular uyarı olarak görünür.
 
+## Haftalık quiz
+
+`server/app/quiz.py` (iş türü `quiz`, kredisiz): 5-8 çoktan seçmeli soru, öğrencinin sınav dilinde. İkisi önceki haftalardan gelir; tekrar haftaları
+genişleyen aralıkla seçilir (1, 3, 7 hafta önce; yoksa en yakın hazır hafta) ve sorular quizin 2. ve 5. sırasına dağıtılır. Cevap anahtarında her soruya
+tek cümlelik açıklama. Çıktılar: quiz ve cevaplı quiz (docx, pdf), Moodle XML, QTI 2.1 (`outputs.quiz_draft_id`, migration 0013).
+Uç noktalar: `GET/POST /api/courses/{id}/weeks/{w}/quiz` (`{"questions": 5-8}`).
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.
