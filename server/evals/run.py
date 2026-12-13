@@ -33,7 +33,6 @@ TOKEN = "tok-kalite-seti"
 
 # Fiyat ($ / milyon token): yazım Opus 5.5; çözüm çağrıları Sonnet 5.5 ama Usage modele göre ayrılmadığı için
 # üst sınır olarak yazım fiyatı kullanılır.
-PRICE_IN, PRICE_OUT, PRICE_CACHE = 4.0, 20.0, 0.20
 
 # Yazım kurallarındaki yasak kalıplar (ders-haftalik-sunum §4); check2 ayrıca denetler, burada sayılır.
 BANNED = [r"\bdeğil\b[^.]{0,60}\b(dır|dir|dur|dür|tır|tir|tur|tür)\b", r"\bkritik\b", r"\bkapsamlı\b", r"\bbütüncül\b",
@@ -135,8 +134,9 @@ def exam_metrics(job: dict) -> dict:
 
 
 def cost(u: dict) -> float:
-    return round((u.get("input_tokens", 0) * PRICE_IN + u.get("output_tokens", 0) * PRICE_OUT
-                  + u.get("cache_read_tokens", 0) * PRICE_CACHE) / 1e6, 4)
+    """Model başına fiyatla (app.maliyet); eski kayıtlarda Opus fiyatı."""
+    from app.maliyet import cost as _cost
+    return _cost(u)
 
 
 def _job(job_id: str) -> dict:
@@ -210,6 +210,9 @@ def summarize(courses: list[dict]) -> dict:
         "difficulty_gap_per_exam": round(sum(e["difficulty_gap"] for e in oke) / ne, 2) if exams else None,
         "cost_usd_per_week": round(sum(w["cost_usd"] for w in okw) / n, 3),
         "cost_usd_total": round(sum(w["cost_usd"] for w in okw) + sum(e["cost_usd"] for e in oke), 2),
+        # Ders başına dönem tahmini: 14 hafta × 1,3 sürüm + vize ve final (hedef 10 $, COURSE_BUDGET_USD)
+        "cost_usd_course_term": round((sum(w["cost_usd"] for w in okw) / n) * 14 * 1.3
+                                      + ((sum(e["cost_usd"] for e in oke) / len(oke)) * 2 if oke else 0), 2),
     }
 
 
@@ -232,7 +235,8 @@ def to_markdown(report: dict) -> str:
     base = report.get("baseline") or {}
     for k in RULES:
         lines.append(f"| {k} | {s.get(k)} | {base.get(k, '')} |")
-    lines += ["", f"Toplam gider (tahmini): {s['cost_usd_total']} $", ""]
+    lines += ["", f"Toplam gider (tahmini): {s['cost_usd_total']} $",
+              f"Ders başına dönem tahmini (14 hafta × 1,3 sürüm + 2 sınav): {s.get('cost_usd_course_term')} $ (hedef 10 $)", ""]
     lines += ["## Dersler", "", "| Ders | Alan | Hafta | Bulgu | Doğrulanacak | Olgu (kaynaklı/toplam) | Yasak kalıp | Uzun cümle | Sınav |",
               "|---|---|---|---|---|---|---|---|---|"]
     for c in report["courses"]:

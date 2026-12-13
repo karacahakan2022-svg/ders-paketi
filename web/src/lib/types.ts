@@ -142,7 +142,7 @@ export type Decision = { id: number; at: string; instruction: string; summary: s
 export type Job = {
   id: string
   kind: string
-  status: 'kuyrukta' | 'calisiyor' | 'bitti' | 'hata'
+  status: 'kuyrukta' | 'calisiyor' | 'bekliyor' | 'bitti' | 'hata'
   step: string
   result: Record<string, unknown>
   error: string | null
@@ -185,7 +185,7 @@ export type WeekJob = { id: string; week: number; status: Job['status']; step: s
 
 export type WeekRow = { week: number; topic_tr: string; topic_en: string; note: string; draft: WeekDraft | null; job: WeekJob | null }
 
-export type ProduceInput = { settings: Partial<Record<keyof Settings, string | number>>; instruction: string }
+export type ProduceInput = { settings: Partial<Record<keyof Settings, string | number>>; instruction: string; batch?: boolean }
 
 export type ExamCode = 'V' | 'F'
 

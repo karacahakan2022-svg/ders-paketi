@@ -18,10 +18,75 @@ WRITER_MODEL = os.environ.get("WRITER_MODEL", "claude-opus-5-5")
 WRITER_EFFORT = os.environ.get("WRITER_EFFORT", "high")
 MAX_TOKENS = int(os.environ.get("WRITER_MAX_TOKENS", "64000"))
 SOLVER_MODEL = os.environ.get("SOLVER_MODEL", "claude-sonnet-5-5")   # kör çözüm
+CHEAP_MODEL = os.environ.get("CHEAP_MODEL", "claude-haiku-5-5")       # seçim ve ezber denetimi gibi kısa işler
+
+# Görev başına model ve efor (ders başına 10 $ hedefi, 13.12.2026). Düşünme çıktı tokenı sayılır; maliyetin çoğu
+# yazım çağrılarının düşünmesidir. Haftanın ilk dilini yazmak ve sınav sorusu yazmak yüksek eforda Opus'ta kalır;
+# eşleme, düzeltme ve komutlar orta eforda; denetim ve seçim işleri ucuz modelde.
+# Anahtar görev adıdır ya da "_" ile biten önektir. LLM_TASKS ortam değişkeni (JSON) tabloyu değiştirir:
+#   LLM_TASKS='{"en": ["claude-opus-5-5", "high"]}'
+TASKS: dict[str, tuple[str, str]] = {
+    "tr": (WRITER_MODEL, "high"),             # haftanın ilk dili (yalnız İngilizce derste "en" ilk dildir; aşağıya bakın)
+    "en": (WRITER_MODEL, "medium"),           # Türkçeden İngilizce eşi: aynı olgular, aynı sıra
+    "fix_": (WRITER_MODEL, "medium"),         # denetim bulgularının düzeltmesi
+    "komut_": (WRITER_MODEL, "medium"),       # hazır komutlar
+    "exam": (WRITER_MODEL, "high"),
+    "exam_more": (WRITER_MODEL, "high"),
+    "exam_open": (WRITER_MODEL, "high"),
+    "exam_fix": (WRITER_MODEL, "medium"),
+    "quiz": (WRITER_MODEL, "medium"),
+    "odev": (WRITER_MODEL, "medium"),
+    "blind": (SOLVER_MODEL, "high"),          # sunumla kör çözüm: sorunun sunumdan çözülebildiği (dönemde 2 sınav)
+    "cold": (CHEAP_MODEL, "low"),             # sunumsuz çözüm: "çok kolay" bayrağı
+    "facts": (SOLVER_MODEL, "low"),
+    "video_pick": (CHEAP_MODEL, "low"),
+    "bilgi_paketi": (SOLVER_MODEL, "low"),
+}
+FIRST_LANG_EN = "en_first"   # yalnız İngilizce derste ilk dil yazımı bu adla çağrılır
+
+
+def _tasks() -> dict[str, tuple[str, str]]:
+    raw = os.environ.get("LLM_TASKS", "")
+    if not raw:
+        return TASKS
+    try:
+        extra = {k: (v[0], v[1]) for k, v in json.loads(raw).items()}
+    except (ValueError, TypeError, IndexError, KeyError):
+        log.warning("LLM_TASKS okunamadı; varsayılan tablo kullanılıyor")
+        return TASKS
+    return {**TASKS, **extra}
+
+
+def route(task: str, model: str | None = None, effort: str | None = None) -> tuple[str, str]:
+    """Görevin modeli ve eforu: tablo (ortam değişkeniyle) > çağıranın verdiği > genel varsayılan."""
+    t = _tasks()
+    hit = t.get(task)
+    if hit is None:
+        hit = next((v for k, v in sorted(t.items(), key=lambda kv: -len(kv[0])) if k.endswith("_") and task.startswith(k)), None)
+    if task == FIRST_LANG_EN:
+        hit = t.get("tr")
+    if hit:
+        return hit
+    return model or WRITER_MODEL, effort or WRITER_EFFORT
 
 
 class LLMError(RuntimeError):
     pass
+
+
+class Deferred(BaseException):  # BaseException: geniş "except Exception" blokları yutmasın
+    """Çağrı toplu işleme verildi; iş park eder ve sonuç gelince baştan oynatılır."""
+
+    def __init__(self, wait_seconds: int = 120) -> None:
+        super().__init__("toplu işlem bekleniyor")
+        self.wait_seconds = wait_seconds
+
+
+# İşçi toplu kipte çalışan işi bu bayrakla işaretler (iş başına, iş parçacığına özel).
+import contextvars  # noqa: E402
+
+BATCH: contextvars.ContextVar[bool] = contextvars.ContextVar("llm_batch", default=False)
+BATCH_MAX_HOURS = 24
 
 
 @dataclass
@@ -31,10 +96,23 @@ class Usage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     models: list[str] = field(default_factory=list)
+    by_model: dict[str, dict[str, int]] = field(default_factory=dict)
+
+    def add(self, model: str, inp: int, out: int, cache_read: int, cache_write: int) -> None:
+        self.calls += 1
+        self.models.append(model)
+        self.input_tokens += inp + cache_write
+        self.output_tokens += out
+        self.cache_read_tokens += cache_read
+        m = self.by_model.setdefault(model, {"calls": 0, "input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
+        m["calls"] += 1; m["input"] += inp; m["output"] += out; m["cache_read"] += cache_read; m["cache_write"] += cache_write
 
     def as_dict(self) -> dict:
-        return {"calls": self.calls, "input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
-                "cache_read_tokens": self.cache_read_tokens, "models": sorted(set(self.models))}
+        from .maliyet import cost
+        d = {"calls": self.calls, "input_tokens": self.input_tokens, "output_tokens": self.output_tokens,
+             "cache_read_tokens": self.cache_read_tokens, "models": sorted(set(self.models)), "by_model": self.by_model}
+        d["cost_usd"] = cost(d)
+        return d
 
 
 def fake() -> bool:
@@ -56,33 +134,111 @@ def _anthropic():
 
 def write(system: str, user: str, usage: Usage, task: str = "", model: str | None = None, effort: str | None = None) -> str:
     """Tek bir yazım çağrısı; yanıtın düz metnini döndürür."""
+    model, effort = route(task, model, effort)
+    if BATCH.get():
+        hit = _batched(system, user, usage, task, model, effort)
+        if hit is not None:
+            return hit
     if fake():
-        usage.calls += 1
-        usage.models.append("fake")
-        return _fake(task, user)
+        usage.add("fake", 0, 0, 0, 0)
+        usage.routes = getattr(usage, "routes", []) + [(task, model, effort)]  # testler yönlendirmeyi denetler
+        return _fake("en" if task == FIRST_LANG_EN else task, user)
     client = _anthropic()
+    kw: dict = {}
+    if not model.startswith("claude-haiku"):
+        # Sunucu tarafı yedek model yalnız Opus/Sonnet 5.5'te; Haiku 5.5'te yok.
+        kw = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     with client.beta.messages.stream(
-        model=model or WRITER_MODEL,
+        model=model,
         max_tokens=MAX_TOKENS,
         system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": user}],
-        output_config={"effort": effort or WRITER_EFFORT},
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        output_config={"effort": effort},
+        **kw,
     ) as stream:
         msg = stream.get_final_message()
-    usage.calls += 1
-    usage.models.append(getattr(msg, "model", WRITER_MODEL))
     u = msg.usage
-    usage.input_tokens += (u.input_tokens or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)
-    usage.cache_read_tokens += getattr(u, "cache_read_input_tokens", 0) or 0
-    usage.output_tokens += u.output_tokens or 0
+    usage.add(getattr(msg, "model", model) or model, u.input_tokens or 0, u.output_tokens or 0,
+              getattr(u, "cache_read_input_tokens", 0) or 0, getattr(u, "cache_creation_input_tokens", 0) or 0)
     if msg.stop_reason == "refusal":
         raise LLMError("Model bu haftayı yazmayı reddetti. Kaynakları ya da talimatı gözden geçirip yeniden deneyin.")
     if msg.stop_reason == "max_tokens":
         raise LLMError("Yanıt uzunluk sınırına takıldı. Slayt sayısını ya da bilgi içeriğini azaltıp yeniden deneyin.")
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
     return text
+
+
+# --- Toplu işlem (Message Batches, yarı fiyat) -----------------------------------
+
+def _key(system: str, user: str, model: str, effort: str) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    for part in (model, effort, str(MAX_TOKENS), system, user):
+        h.update(part.encode("utf-8")); h.update(b"\x00")
+    return h.hexdigest()
+
+
+def _record(usage: Usage, model: str, u: dict) -> None:
+    """Toplu işlem çağrısının tokenlarını "model|batch" adıyla yazar (maliyet yarı fiyattan hesaplanır)."""
+    usage.add(f"{model}|batch", u.get("input", 0), u.get("output", 0), u.get("cache_read", 0), u.get("cache_write", 0))
+
+
+def _batched(system: str, user: str, usage: Usage, task: str, model: str, effort: str) -> str | None:
+    """Toplu kipte çağrı: sonuç hazırsa döndürür; değilse toplu işleme verir ve Deferred yükseltir.
+    Toplu işlem hata verir ya da süresi dolarsa None döner ve çağrı normal (tam fiyat) yoldan yapılır."""
+    from . import db
+    from psycopg.types.json import Jsonb
+    key = _key(system, user, model, effort)
+    row = db.fetchone("select status, batch_id, text, usage, created_at from public.llm_results where key=%s", (key,))
+    if row and row["status"] == "bitti":
+        _record(usage, model, row["usage"] or {})
+        return row["text"]
+    if row and row["status"] == "hata":
+        return None
+    if fake():
+        # Sahte kip: ilk çağrıda park et, sonraki oynatmada sonucu ver (akışın denetimi için).
+        if not row:
+            text = _fake("en" if task == FIRST_LANG_EN else task, user)
+            db.execute("insert into public.llm_results(key, batch_id, model, status, text, usage, finished_at) "
+                       "values (%s,'sahte',%s,'bitti',%s,%s,now())", (key, model, text, Jsonb({"input": 0, "output": 0})))
+            raise Deferred(1)
+        return None
+    client = _anthropic()
+    if not row:
+        params = {"model": model, "max_tokens": MAX_TOKENS,
+                  "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                  "messages": [{"role": "user", "content": user}], "output_config": {"effort": effort}}
+        b = client.messages.batches.create(requests=[{"custom_id": key[:64], "params": params}])
+        db.execute("insert into public.llm_results(key, batch_id, model) values (%s,%s,%s) on conflict (key) do nothing",
+                   (key, b.id, model))
+        raise Deferred(120)
+    b = client.messages.batches.retrieve(row["batch_id"])
+    if b.processing_status != "ended":
+        import datetime as dt
+        if dt.datetime.now(dt.timezone.utc) - row["created_at"] > dt.timedelta(hours=BATCH_MAX_HOURS + 1):
+            db.execute("update public.llm_results set status='hata', error='süre doldu', finished_at=now() where key=%s", (key,))
+            return None
+        raise Deferred(180)
+    for res in client.messages.batches.results(row["batch_id"]):
+        if res.result.type != "succeeded":
+            db.execute("update public.llm_results set status='hata', error=%s, finished_at=now() where key=%s",
+                       (res.result.type, key))
+            return None
+        msg = res.result.message
+        if msg.stop_reason in ("refusal", "max_tokens"):
+            db.execute("update public.llm_results set status='hata', error=%s, finished_at=now() where key=%s",
+                       (msg.stop_reason, key))
+            return None
+        u = msg.usage
+        ud = {"input": u.input_tokens or 0, "output": u.output_tokens or 0,
+              "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
+              "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0}
+        text = "".join(bl.text for bl in msg.content if getattr(bl, "type", "") == "text")
+        db.execute("update public.llm_results set status='bitti', text=%s, usage=%s, finished_at=now() where key=%s",
+                   (text, Jsonb(ud), key))
+        _record(usage, model, ud)
+        return text
+    return None
 
 
 # --- Sahte model (LLM_FAKE=1) --------------------------------------------------

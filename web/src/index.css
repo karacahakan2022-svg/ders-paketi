@@ -506,3 +506,7 @@ html { scroll-behavior: smooth; }
   .tabs { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .tab { white-space: nowrap; }
 }
+.produce-when { border: 0; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.25rem; font-size: 0.9375rem; }
+.produce-when legend { font-weight: 600; font-size: 0.875rem; padding: 0; margin-bottom: 0.25rem; }
+.produce-when label { display: flex; gap: 0.5rem; align-items: baseline; font-weight: 400; }
+.produce-when input { width: auto; margin: 0; accent-color: var(--sea); }

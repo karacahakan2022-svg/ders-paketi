@@ -99,7 +99,7 @@ def charge(c, user_id: str, course_id: str | None, reason: str, units: int = 1, 
 
 def week_cost(c, course_id: str, week: int) -> int:
     n = c.execute("select count(*) as n from public.week_drafts where course_id=%s and week=%s", (course_id, week)).fetchone()["n"]
-    q = c.execute("select count(*) as n from public.jobs where course_id=%s and week=%s and kind='hafta' and status in ('kuyrukta','calisiyor')",
+    q = c.execute("select count(*) as n from public.jobs where course_id=%s and week=%s and kind='hafta' and status in ('kuyrukta','calisiyor','bekliyor')",
                   (course_id, week)).fetchone()["n"]
     return 1 if n + q >= INCLUDED["week_versions"] else 0
 

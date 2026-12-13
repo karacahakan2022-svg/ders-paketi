@@ -339,7 +339,7 @@ def produce(job: dict, step) -> dict:
                 text = llm.write(prompts.SYSTEM, prompts.build_english(md["tr"], week), usage, "en")
             else:
                 text = llm.write(prompts.SYSTEM, prompts.build_writer(
-                    course, pdict, week, st, "en", sources, instruction, lecture_date(profile, week, "en")), usage, "en")
+                    course, pdict, week, st, "en", sources, instruction, lecture_date(profile, week, "en")), usage, llm.FIRST_LANG_EN)
             md["en"] = clean_md(text)
             parse_md(ws, md["en"], "en")
 
