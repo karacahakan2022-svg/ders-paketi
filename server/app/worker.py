@@ -84,6 +84,13 @@ def _odev(job: dict, p: Progress) -> dict:
     return odev.produce(job, p.step)
 
 
+@handler("profil")
+def _profil(job: dict, p: Progress) -> dict:
+    """Bilgi paketinden ders profili önerisi (profile yazmaz)."""
+    from . import bilgi_paketi
+    return bilgi_paketi.produce(job, p.step)
+
+
 def claim() -> dict | None:
     with db.conn() as c:
         # Takılı kalan işleri (işçi çöktüyse) yeniden kuyruğa al ya da hataya düşür.

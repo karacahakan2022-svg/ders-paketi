@@ -272,3 +272,6 @@ export type PublicShare = {
   course: { code: string; name: string; name_en: string }; instructor: string; institution: string; week: number; title: string
   language_layout: string; slides: PublicSlide[]; pdf_url: string | null; invite_code: string
 }
+
+export type ProfileSuggestion = Partial<Pick<Profile, 'objectives_tr' | 'objectives_en' | 'description_tr' | 'description_en' | 'learning_outcomes' | 'weeks' | 'assessments' | 'textbook' | 'references' | 'credits' | 'ects' | 'hours_theory' | 'hours_practice' | 'course_type' | 'level'>> & { name_en?: string }
+export type SuggestJob = { id: string; status: Job['status']; step: string; error: string | null; created_at: string; result: { suggestion?: ProfileSuggestion; sources?: string[] } } | null
