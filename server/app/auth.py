@@ -69,21 +69,40 @@ def institution_domain(email: str) -> str | None:
     return ".".join(labels[-base_len:])
 
 
+def _domain_suffixes(email: str) -> list[str]:
+    domain = email.rsplit("@", 1)[-1].strip().lower() if "@" in email else ""
+    labels = [x for x in domain.split(".") if x]
+    return [".".join(labels[i:]) for i in range(len(labels) - 1)]
+
+
+def find_institution(email: str) -> str | None:
+    """E-posta alan adı kayıtlı bir kurumunsa kurumun kimliği."""
+    sfx = _domain_suffixes(email)
+    if not sfx:
+        return None
+    labels = sfx[0].split(".")
+    row = db.fetchone(
+        "select id::text, email_domains from public.institutions where email_domains && %s::text[] limit 1", (sfx,)
+    )
+    if not row:
+        return None
+    matched = next(d for d in sfx if d in row["email_domains"])
+    head = labels[: len(labels) - len(matched.split("."))]
+    if any(x in _STUDENT_LABELS for x in head):
+        return None
+    return row["id"]
+
+
 def ensure_user(uid: str, email: str, full_name: str | None) -> User:
     email = email.strip()
     is_admin = email.lower() in settings.admin_emails
-    domain = institution_domain(email)
-    if domain is None and not is_admin:
+    inst_id = find_institution(email)
+    if inst_id is None and institution_domain(email) is None and not is_admin:
         raise HTTPException(
             403,
             "Ders Paketi'ne öğretim elemanları üniversite e-postasıyla (adınız@universite.edu.tr) girer. "
             "Bu adresle hesap açılamaz.",
         )
-    inst_id = None
-    if domain:
-        db.execute("insert into public.institutions(email_domain) values (%s) on conflict (email_domain) do nothing", (domain,))
-        inst = db.fetchone("select id::text from public.institutions where email_domain=%s", (domain,))
-        inst_id = inst["id"] if inst else None
     row = db.execute(
         """
         insert into public.app_users(id, email, full_name, is_admin, institution_id)

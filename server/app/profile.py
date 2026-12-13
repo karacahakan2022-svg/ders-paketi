@@ -66,6 +66,13 @@ class CourseProfile(BaseModel):
     textbook: str = ""
     references: str = ""
     style_notes: str = ""               # hocanın üslup tercihleri, reddettiği kalıplar
+    # Kurum ve format: ders hangi üniversite/fakülte/bölümün formatıyla üretilir.
+    institution_id: str | None = None
+    faculty_id: str | None = None
+    department_id: str | None = None
+    # Belge başına format: "oto" (kurum formatı, yoksa standart YÖK), "standart" ya da "asset:<kimlik>" (hocanın şablonu)
+    formats: dict[str, str] = Field(default_factory=dict)
+    logo_asset_id: str | None = None
     # Üretim ayarlarının dersteki varsayılanı; her hafta üretimden önce değiştirilebilir.
     # "oto": hoca seçmezse sistem karar verir (resolve_settings).
     narration: Literal["oto", "sade", "standart", "akademik"] = "oto"     # anlatım

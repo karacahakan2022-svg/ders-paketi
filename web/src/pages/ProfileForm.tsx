@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Assessment, AssessmentKind, Profile } from '../lib/types'
 import { useCourse } from './CourseLayout'
+import { FormatSection } from '../components/FormatSection'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -10,7 +11,7 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 ]
 
 const SECTIONS = [
-  ['kunye', 'Künye'], ['dil', 'Takvim ve sınav dili'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
+  ['kunye', 'Künye'], ['format', 'Kurum ve format'], ['dil', 'Takvim ve sınav dili'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
   ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['uslup', 'Üslup'],
 ] as const
@@ -80,6 +81,7 @@ export function ProfileForm() {
   }, [dirty])
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((o) => ({ ...o, [k]: v }))
+  const setMany = (patch: Partial<Profile>) => setP((o) => ({ ...o, ...patch }))
   const total = useMemo(() => p.assessments.reduce((s, a) => s + (Number(a.weight) || 0), 0), [p.assessments])
 
   async function save() {
@@ -149,6 +151,10 @@ export function ProfileForm() {
             </Field>
           </div>
           <Field label="Bilgi paketi bağlantısı"><input type="url" value={p.catalog_url} onChange={(e) => set('catalog_url', e.target.value)} placeholder="https://" /></Field>
+        </Section>
+
+        <Section id="format" title="Kurum ve format" hint="Belgeler seçtiğiniz birimin formatıyla hazırlanır: önce bölümün, yoksa fakültenin, yoksa üniversitenin formatı, hiçbiri yoksa standart YÖK/AKTS formatı. Kendi şablonunuzu yüklerseniz o kullanılır.">
+          <FormatSection p={p} set={set} setMany={setMany} />
         </Section>
 
         <Section id="dil" title="Takvim ve sınav dili" hint="Ders materyalinin dili Üretim ayarları bölümünde seçilir.">

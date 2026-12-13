@@ -1,22 +1,40 @@
-export type Institution = { id: string; domain: string; name: string; name_en: string; can_rename: boolean }
+export type InstitutionRef = { id: string; name: string; short_name: string; from_email: boolean }
 export type Me = {
   id: string
   email: string
   full_name: string | null
   title: string | null
   is_admin: boolean
+  institution: InstitutionRef | null
+  faculty_id: string | null
+  department_id: string | null
   faculty: string
   department: string
-  institution: Institution | null
 }
 export type MeUpdate = {
   full_name: string
   title: string
+  institution_id: string | null
+  new_institution_name?: string
+  faculty_id: string | null
+  department_id: string | null
   faculty: string
   department: string
-  institution_name: string
-  institution_name_en: string
 }
+export type InstitutionItem = { id: string; name: string; short_name: string; city: string; kind: string | null; urap_rank: number | null; has_format: boolean }
+export type Unit = { id: string; name: string; departments: { id: string; name: string }[] }
+export type DocType = 'bilgi_paketi' | 'syllabus' | 'sinav' | 'sunum' | 'anlatim_notu'
+export type FormatSource = { doc_type: string; title: string; url: string | null; file_type: string | null; checked_at: string | null; status: string }
+export type EffectiveFormat = Record<DocType, {
+  label: string
+  settings: Record<string, unknown>
+  status: 'yok' | 'kaynak_var' | 'bulundu' | 'dogrulandi' | 'kurum_onayladi'
+  has_institution_format: boolean
+  layers: string[]
+  sources: FormatSource[]
+}>
+export type AssetKind = 'logo' | DocType
+export type Asset = { id: string; kind: AssetKind; filename: string; mime: string; size_bytes: number; created_at: string }
 
 export type LearningOutcome = { tr: string; en: string }
 export type WeekPlan = { week: number; topic_tr: string; topic_en: string; note: string }
@@ -58,6 +76,11 @@ export type Profile = {
   treatment?: 'oto' | 'ozet' | 'dengeli' | 'derin'
   density?: 'oto' | 'az' | 'orta' | 'cok'
   slides_per_week?: 'oto' | 6 | 10 | 12 | 20 | 24
+  institution_id?: string | null
+  faculty_id?: string | null
+  department_id?: string | null
+  formats?: Partial<Record<DocType, string>>
+  logo_asset_id?: string | null
 }
 
 export type Course = {

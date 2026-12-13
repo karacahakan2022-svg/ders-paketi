@@ -1,0 +1,71 @@
+{
+  "_note": "Format profilleri. Katmanlar: varsayılan (YÖK/AKTS) -> üniversite -> fakülte -> bölüm. Alt katman yalnız üst katmandan farkı tutar. Kaynak: Ders Paketi kurum format araştırması (13.12.2026), Hakan onayı 13.12.2026.",
+  "default": {
+    "bilgi_paketi": {
+      "title_tr": "Ders Bilgi Formu",
+      "title_en": "Course Information Form",
+      "fields": ["ders_adi", "ders_kodu", "yariyil", "saat_t_u_l", "ulusal_kredi", "akts", "dil", "duzey", "tur", "ogretim_sekli", "on_kosul", "koordinator", "dersi_verenler", "amac", "icerik", "ogrenme_ciktilari", "ogretim_yontemleri", "haftalik_konular", "kaynaklar", "degerlendirme", "akts_is_yuku", "program_ciktisi_matrisi"],
+      "form_code": null,
+      "page": "A4"
+    },
+    "syllabus": {
+      "title_tr": "Ders İzlencesi",
+      "title_en": "Course Syllabus",
+      "fields": ["ders_adi", "ders_kodu", "donem", "saat_t_u_l", "ulusal_kredi", "akts", "dil", "on_kosul", "ogretim_elemani", "iletisim_ve_gorusme_saatleri", "amac", "icerik", "ogrenme_ciktilari", "haftalik_plan_tarihli", "kaynaklar", "degerlendirme", "akts_is_yuku"],
+      "optional_fields": ["ders_politikalari", "akademik_durustluk", "engelli_ogrenci_bilgisi"],
+      "form_code": null,
+      "page": "A4"
+    },
+    "sinav": {
+      "booklets": ["A", "B"],
+      "header_fields": ["kurum", "birim", "ders_kodu_adi", "sinav_turu", "tarih", "sure", "kitapcik", "ogrenci_no", "ad_soyad", "imza"],
+      "score_table": true,
+      "blind_grading": false,
+      "header_languages": ["tr"],
+      "answer_key": "ayri_dosya",
+      "question_points": true,
+      "instructions": true,
+      "form_code": null,
+      "page": "A4"
+    },
+    "sunum": {
+      "aspect": "16:9",
+      "title_font": "Source Serif 4",
+      "body_font": "Source Sans 3",
+      "min_pt": 16,
+      "colors": {"primary": "#0E5A6B", "text": "#1A2330", "accent": "#C8102E"},
+      "cover_layout": "baslik_ust_kurum_alt",
+      "logo": "hoca_yukler"
+    },
+    "anlatim_notu": {
+      "page": "A4",
+      "body_font": "Source Serif 4",
+      "body_pt": 11,
+      "slide_heading": "Slayt n · Başlık"
+    }
+  },
+  "institutions": [
+    {
+      "match": "Piri Reis Üniversitesi",
+      "unit": "İktisadi ve İdari Bilimler Fakültesi",
+      "status": "dogrulandi",
+      "profiles": {
+        "bilgi_paketi": {"title_tr": "Ders Katalog Formu", "form_code": "FR.İBF.14", "template": "kurum/piri-reis/FR.IBF.14_Katalog_Formu.docx"},
+        "syllabus": {"form_code": "FR.İBF.ING.02", "template": "kurum/piri-reis/FR.IBF.ING.02_Syllabus.docx"},
+        "sinav": {"form_code": "FR.İBF.16 Rev.01", "template": "kurum/piri-reis/FR.IBF.16_Rev01_Sinav_Kapagi.docx", "header_languages": ["en"]}
+      },
+      "sources": [
+        {"doc_type": "bilgi_paketi", "title": "FR.İBF.14 Ders Katalog Formu (.docx)", "urls": [], "status": "dogrulandi"},
+        {"doc_type": "syllabus", "title": "FR.İBF.ING.02 Syllabus (.docx)", "urls": [], "status": "dogrulandi"},
+        {"doc_type": "sinav", "title": "FR.İBF.16 Rev.01 Sınav Kapağı (.docx)", "urls": [], "status": "dogrulandi"}
+      ]
+    },
+    {
+      "match": "Hacettepe Üniversitesi",
+      "status": "bulundu",
+      "profiles": {
+        "sunum": {"aspect": "4:3", "title_font": "Source Sans 3", "body_font": "Liberation Sans", "min_pt": 16, "colors": {"primary": "#C8102E"}, "_note": "Kurumsal kimlik kılavuzu: başlık Interstate (ticari; açık lisanslı benzeri kullanılır), metin Arial, en az 16 pt, Pantone 186."}
+      }
+    }
+  ]
+}

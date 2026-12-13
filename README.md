@@ -48,3 +48,11 @@ TEST_DATABASE_URL=postgresql://... python -m pytest -q
 # Ön yüz
 cd web && npm ci && npm run build
 ```
+
+## Kurum verisi ve format profilleri
+
+- `server/app/data/kurumlar.json`: YÖK Atlas'taki 228 üniversite, fakülte ve lisans programları (topluluk derlemesi, 2026-2027) ile URAP 2025-2026 ilk 50 üniversitenin e-posta alan adları ve bulunan format kaynakları. Üretmek için: `python server/scripts/build_kurum_data.py --yokatlas yokatlas.json --urap server/scripts/urap50_kaynaklar.json`.
+- `server/app/data/formatlar.json`: varsayılan YÖK/AKTS profili ve kurum/fakülte katmanları (ör. Piri Reis İİBF formları FR.İBF.14, FR.İBF.ING.02, FR.İBF.16).
+- API açılışta veriyi yükler (`app/seed.py`); dosyalar değişmediyse hiçbir şey yapmaz. Hocaların eklediği kurumlara ve "kurum onayladı" durumundaki profillere dokunmaz.
+- Etkin format: varsayılan → üniversite → fakülte → bölüm; alt katman yalnız farkı tutar (`app/formats.py`).
+- Logo dağıtılmaz; hoca kendi logosunu ve şablonlarını yükler (`user_assets`), yalnız kendi derslerinde kullanılır.

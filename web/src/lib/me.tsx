@@ -32,8 +32,8 @@ export const useMe = () => useContext(MeContext)
 export function profileGaps(me: Me): string[] {
   const g: string[] = []
   if (!me.full_name?.trim()) g.push('ad soyad')
-  if (!me.institution?.name?.trim()) g.push('üniversite')
-  if (!me.faculty.trim()) g.push('fakülte')
-  if (!me.department.trim()) g.push('bölüm')
+  if (!me.institution) g.push('üniversite')
+  if (!me.faculty_id && !me.faculty.trim()) g.push('fakülte')
+  if (!me.department_id && !me.department.trim()) g.push('bölüm')
   return g
 }

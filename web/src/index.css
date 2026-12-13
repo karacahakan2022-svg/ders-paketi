@@ -215,3 +215,36 @@ html { scroll-behavior: smooth; }
 .choice:has(label.auto) { grid-template-columns: repeat(4, 1fr); }
 .choice label.auto strong::after { content: ' · önerilen'; font-weight: 400; color: var(--ink-2); }
 @media (max-width: 900px) { .choice:has(label.auto) { grid-template-columns: 1fr 1fr; } }
+
+/* Kurum seçimi ve format */
+.unit-picker { display: grid; gap: 0.75rem; }
+.field-hint { display: block; font-size: 0.8125rem; color: var(--ink-2); font-weight: 400; margin-top: 0.25rem; }
+.link.small { font-size: 0.8125rem; margin-top: 0.25rem; justify-self: start; }
+.format-warn { margin: 1rem 0 0; padding: 0.75rem 1rem; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); font-size: 0.9375rem; }
+.format-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9375rem; }
+.format-table th, .format-table td { text-align: left; vertical-align: top; padding: 0.625rem 0.5rem; border-bottom: 1px solid var(--rule); }
+.format-table thead th { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); border-bottom-color: var(--ink-2); }
+.format-table tbody th { font-weight: 600; width: 22%; }
+.format-table td:last-child { width: 34%; }
+.format-table td:last-child select { width: 100%; margin-bottom: 0.375rem; }
+.fstat { display: block; }
+.fstat.ok { color: var(--ok); }
+.fstat.none { color: var(--ink-2); }
+.src-link { display: inline-block; margin-right: 0.75rem; font-size: 0.8125rem; }
+.upload-btn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.bordered { border: 1px solid var(--rule); padding: 0.3125rem 0.75rem; font-size: 0.875rem; }
+.assets { margin-top: 2rem; }
+.assets h2 { margin-bottom: 0.25rem; }
+.asset-list { list-style: none; padding: 0; margin: 0 0 1rem; border-top: 1px solid var(--rule); }
+.asset-list li { display: grid; grid-template-columns: 10rem 1fr auto; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+.asset-kind { color: var(--ink-2); }
+.asset-name { overflow-wrap: anywhere; }
+.asset-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 720px) {
+  .format-table, .format-table tbody, .format-table tr, .format-table th, .format-table td { display: block; width: auto !important; }
+  .format-table thead { display: none; }
+  .format-table tr { border-bottom: 1px solid var(--rule); padding: 0.5rem 0; }
+  .format-table th, .format-table td { border: 0; padding: 0.25rem 0; }
+  .asset-list li { grid-template-columns: 1fr auto; }
+  .asset-kind { grid-column: 1 / -1; }
+}

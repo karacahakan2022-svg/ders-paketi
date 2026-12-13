@@ -36,23 +36,60 @@ def test_universities(client):
     assert institution_domain("a@ogr.ornek.edu.tr") is None
     assert institution_domain("a@gmail.com") is None
     # öğrenci ve kurum dışı adres giremez
-    assert client.get("/api/me", headers=h("tok-ogr")).status_code == 403
-    assert client.get("/api/me", headers=h("tok-gmail")).status_code == 403
-    # aynı üniversitenin iki hocası aynı kurum kaydını görür; adı ilk yazan koyar
-    a = client.get("/api/me", headers=h("tok-a")).json()["institution"]
-    b = client.get("/api/me", headers=h("tok-b")).json()["institution"]
-    assert a["id"] == b["id"] and a["domain"] == "example.edu.tr" and a["name"] == ""
-    body = {"full_name": "Hoca B", "faculty": "İktisadi ve İdari Bilimler Fakültesi", "department": "İşletme",
-            "institution_name": "Örnek Üniversitesi"}
+    for tok in ("tok-ogr", "tok-gmail", "tok-ogrku"):
+        assert client.get("/api/me", headers=h(tok)).status_code == 403
+    # kayıtlı alan adı kurumu kendiliğinden bulur; edu.tr dışı kurum adresi de (Sabancı) kabul edilir
+    assert client.get("/api/me", headers=h("tok-ku")).json()["institution"]["name"] == "Koç Üniversitesi"
+    assert client.get("/api/me", headers=h("tok-su")).json()["institution"]["name"] == "Sabancı Üniversitesi"
+    # listede olmayan alan adı: kurum boş, hoca listeden seçer
+    assert client.get("/api/me", headers=h("tok-b")).json()["institution"] is None
+    insts = client.get("/api/institutions", headers=h("tok-b")).json()
+    assert len(insts) >= 228
+    pr = next(i for i in insts if i["name"] == "Piri Reis Üniversitesi")
+    assert pr["has_format"] is True
+    units = client.get(f"/api/institutions/{pr['id']}/units", headers=h("tok-b")).json()
+    iibf = next(f for f in units if f["name"] == "İktisadi ve İdari Bilimler Fakültesi")
+    dep = next(d for d in iibf["departments"] if d["name"] == "Lojistik Yönetimi")
+    body = {"full_name": "Hoca B", "title": "Dr. Öğr. Üyesi", "institution_id": pr["id"], "faculty_id": iibf["id"], "department_id": dep["id"]}
     r = client.put("/api/me", headers=h("tok-b"), json=body).json()
-    assert r["institution"]["name"] == "Örnek Üniversitesi" and r["department"] == "İşletme"
-    r = client.put("/api/me", headers=h("tok-c"), json={"full_name": "Hoca C", "institution_name": "Başka Üniversitesi"}).json()
-    assert r["institution"]["domain"] == "baska.edu.tr" and r["institution"]["name"] == "Başka Üniversitesi"
-    # tok-c, Örnek Üniversitesi'nin adını değiştiremez; tok-a yönetici olduğu için değiştirebilir
-    assert client.get("/api/me", headers=h("tok-a")).json()["institution"]["can_rename"] is True
-    # ders açılınca fakülte ve bölüm hocanın hesabından gelir
-    c = client.post("/api/courses", headers=h("tok-b"), json={"code": "ISL301", "name_tr": "İşletme Finansmanı"}).json()
-    assert c["profile"]["dept_tr"] == "İşletme" and c["profile"]["faculty_tr"].startswith("İktisadi")
+    assert r["institution"]["name"] == "Piri Reis Üniversitesi" and r["faculty"] == iibf["name"] and r["department"] == "Lojistik Yönetimi"
+    # başka kurumun fakültesi seçilemez
+    koc = next(i for i in insts if i["name"] == "Koç Üniversitesi")
+    assert client.put("/api/me", headers=h("tok-b"), json={**body, "institution_id": koc["id"]}).status_code == 422
+    # listede olmayan kurum ve serbest fakülte adı
+    r = client.put("/api/me", headers=h("tok-c"), json={"full_name": "Hoca C", "new_institution_name": "Başka Üniversitesi",
+                                                         "faculty": "Mühendislik Fakültesi", "department": "Gemi İnşaatı"}).json()
+    assert r["institution"]["name"] == "Başka Üniversitesi" and r["faculty"] == "Mühendislik Fakültesi"
+    # etkin format: Piri Reis İİBF'de syllabus kurum formu, sunum varsayılan; Koç'ta kaynak bulundu ama ayar yok
+    f = client.get(f"/api/formats/effective?institution_id={pr['id']}&faculty_id={iibf['id']}", headers=h("tok-b")).json()
+    assert f["syllabus"]["status"] == "dogrulandi" and f["syllabus"]["settings"]["form_code"] == "FR.İBF.ING.02"
+    assert f["syllabus"]["settings"]["page"] == "A4"            # varsayılandan gelir
+    assert f["sunum"]["status"] == "yok" and f["sunum"]["settings"]["aspect"] == "16:9"
+    f = client.get(f"/api/formats/effective?institution_id={koc['id']}", headers=h("tok-b")).json()
+    assert f["syllabus"]["status"] == "kaynak_var" and f["syllabus"]["sources"][0]["url"].startswith("https://")
+    hac = next(i for i in insts if i["name"] == "Hacettepe Üniversitesi")
+    f = client.get(f"/api/formats/effective?institution_id={hac['id']}", headers=h("tok-b")).json()
+    assert f["sunum"]["settings"]["aspect"] == "4:3" and f["sunum"]["has_institution_format"]
+    # ders açılınca üniversite, fakülte ve bölüm hocanın hesabından gelir
+    c = client.post("/api/courses", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik"}).json()
+    assert c["profile"]["institution_id"] == pr["id"] and c["profile"]["department_id"] == dep["id"]
+    assert c["profile"]["dept_tr"] == "Lojistik Yönetimi" and c["profile"]["instructor"] == "Dr. Öğr. Üyesi Hoca B"
+    # şablon yükleme ve derse bağlama
+    r = client.post("/api/assets", headers=h("tok-b"), data={"kind": "sunum"},
+                    files={"file": ("bolum.pptx", b"PK\x03\x04x", "application/octet-stream")})
+    assert r.status_code == 201, r.text
+    aid = r.json()["id"]
+    assert client.post("/api/assets", headers=h("tok-b"), data={"kind": "logo"},
+                       files={"file": ("logo.pdf", b"%PDF", "application/pdf")}).status_code == 422
+    prof = c["profile"]
+    prof["formats"] = {"sunum": f"asset:{aid}", "syllabus": "standart"}
+    r = client.put(f"/api/courses/{c['id']}", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik", "profile": prof})
+    assert r.status_code == 200 and r.json()["profile"]["formats"]["sunum"] == f"asset:{aid}"
+    prof["formats"] = {"sinav": f"asset:{aid}"}             # sunum şablonu sınava bağlanamaz
+    assert client.put(f"/api/courses/{c['id']}", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik", "profile": prof}).status_code == 422
+    assert client.get("/api/assets", headers=h("tok-c")).json() == []        # başkası göremez
+    assert client.delete(f"/api/assets/{aid}", headers=h("tok-c")).status_code == 404
+    assert client.delete(f"/api/assets/{aid}", headers=h("tok-b")).status_code == 204
     assert client.delete(f"/api/courses/{c['id']}", headers=h("tok-b")).status_code in (200, 204)
 
 
