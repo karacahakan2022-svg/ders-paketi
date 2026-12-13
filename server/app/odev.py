@@ -327,6 +327,7 @@ def produce(job: dict, step) -> dict:
     stem = f"{file_prefix(course['code'])}_{'Proje' if kind == 'proje' else 'Odev'}" + ("" if version == 1 else f"_v{version}")
     head = f"{course['code']} {(course.get('name_en') or course['name_tr']) if en else course['name_tr']} · {word}"
     ws = Workspace({})
+    ws.lang = "en-GB" if en else "tr-TR"
     outs = []
     try:
         brief = ws.dir / "out" / f"{stem}.docx"

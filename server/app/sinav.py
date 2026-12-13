@@ -485,6 +485,7 @@ def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind
               instruction, usage, step, cfg, prefix, template, job):
     step("Kitapçıklar hazırlanıyor")
     ws = Workspace({**cfg})
+    ws.lang = "en-GB" if student == "en" else "tr-TR"
     try:
         exams = {exam: {**exam_config(course, profile, exam, st, items, prefix),
                         "open": [{k: v for k, v in o.items() if k != "week"} for o in opens]}}

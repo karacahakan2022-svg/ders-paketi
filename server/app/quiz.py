@@ -176,6 +176,7 @@ def produce(job: dict, step) -> dict:
     sub = f"{name} · {n} {'questions' if en else 'soru'}" + (
         (f" · {'review from weeks' if en else 'tekrar:'} {', '.join(map(str, rev))}{'' if en else '. haftalar'}") if review else "")
     ws = Workspace({})
+    ws.lang = "en-GB" if en else "tr-TR"
     outs = []
     try:
         files = []
