@@ -5,6 +5,7 @@ import type { ExamDraft, ExamOutput, ExamRow, ExamsInfo, BloomKey, Coverage } fr
 import { useCourse } from './CourseLayout'
 import { Stepper } from '../components/Stepper'
 import { TimeFeedback } from '../components/TimeFeedback'
+import { Commands } from '../components/Commands'
 
 const NAME = { V: 'Vize', F: 'Final' } as const
 const QUESTIONS = [0, 8, 12, 16, 20, 24, 28, 32, 40]
@@ -82,6 +83,7 @@ function ExamItem({ courseId, r, info, open, onToggle, disabled, onStarted }: {
         </div>
       </div>
       {d && !busy && <ExamFiles d={d} studentLang={info.student_lang} />}
+      {d && !busy && <Commands courseId={courseId} target="sinav" exam={r.exam} questions={d.settings.questions ?? 0} onApplied={onStarted} />}
       {open && <ExamPanel courseId={courseId} r={r} drafted={info.drafted_weeks} onStarted={onStarted} />}
     </li>
   )

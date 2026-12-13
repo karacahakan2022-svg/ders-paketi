@@ -84,6 +84,23 @@ def _odev(job: dict, p: Progress) -> dict:
     return odev.produce(job, p.step)
 
 
+@handler("komut")
+def _komut(job: dict, p: Progress) -> dict:
+    """Hazır komutun önizlemesi (uygulamaz)."""
+    from . import komutlar
+    return komutlar.execute(job, p.step)
+
+
+@handler("komut_sinav")
+def _komut_sinav(job: dict, p: Progress) -> dict:
+    """Onaylanan sınav komutu: yeni sınav sürümü (model çağrısı yok)."""
+    from . import db as _db, komutlar
+    pl = job.get("payload") or {}
+    run = _db.fetchone("select * from public.command_runs where id=%s", (pl["run_id"],))
+    run = {**run, "id": str(run["id"]), "course_id": str(run["course_id"])}
+    return komutlar.apply_exam(run, pl.get("choice"), job, p.step)
+
+
 @handler("profil")
 def _profil(job: dict, p: Progress) -> dict:
     """Bilgi paketinden ders profili önerisi (profile yazmaz)."""

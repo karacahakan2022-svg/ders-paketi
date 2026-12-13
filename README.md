@@ -134,6 +134,15 @@ Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 - Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
 - Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
 
+## Hazır komutlar
+
+Haftalar ve Sınavlar ekranında her hazır sürümün altında "Hazır komutlar" açılır (server/app/komutlar.py, migration 0018 command_runs).
+Hafta komutları: Sadeleştir, Güçlendir, Rakamları güncelle, Çözümlü örnek ekle (seçilen sayfa); AI izlerini sil, Netleştir, Çeviri kokusunu gider, Terimleri aç (bütün hafta).
+Sınav komutları: Soruyu kolaylaştır, Soruyu yenile (3 seçenek, hoca birini seçer), Çeldiricileri denetle, Kör çözüm raporu (yalnız rapor).
+Akış: POST .../weeks/{w}/commands ya da .../exams/{V|F}/commands "komut" işini kuyruğa alır; işçi önce ilk dili yeniden yazar, ikinci dili ve anlatım notunu aynı turda eşler, sonucu önizleme olarak kaydeder.
+Ekran eski ve yeni sayfayı yan yana, değişen satırları işaretli gösterir; "Uygula" (POST /api/commands/{id}/apply) yeni sürümü hazırlar (hafta işine md verilir, yazım adımı atlanır; sınavda komut_sinav işi kitapçıkları yeniden dizer). "Vazgeç" metni değiştirmez.
+Her komut command_runs tablosunda kalır (karar günlüğü). Komutlar kredi düşmez. Uygulama anında hafta yeniden hazırlanmışsa 409 döner.
+
 ## Kalite değerlendirme seti
 
 `server/evals/`: dokuz alandan (denizcilik, lojistik, turizm, işletme, hukuk, mühendislik, sağlık, iktisat, eğitim) örnek ders; her birinde ders profili, bir kaynak notu, değerlendirilecek haftalar ve dördünde vize. Toplam 13 hafta, 4 sınav.

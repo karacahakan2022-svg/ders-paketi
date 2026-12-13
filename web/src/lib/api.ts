@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -47,6 +47,15 @@ export const api = {
     request<{ available: boolean; items: VideoSuggestion[]; query: string }>(`/api/courses/${cid}/weeks/${w}/videos/suggest${refresh ? '?refresh=1' : ''}`),
   addVideo: (cid: string, w: number, url: string) => request<WeekVideo>(`/api/courses/${cid}/weeks/${w}/videos`, { method: 'POST', body: json({ url }) }),
   deleteVideo: (cid: string, w: number, id: string) => request<void>(`/api/courses/${cid}/weeks/${w}/videos/${id}`, { method: 'DELETE' }),
+  commands: () => request<CommandInfo[]>('/api/commands'),
+  weekSlides: (cid: string, w: number) => request<SlideRef[]>(`/api/courses/${cid}/weeks/${w}/slides`),
+  runWeekCommand: (cid: string, w: number, command: string, slide?: number) =>
+    request<CommandRun>(`/api/courses/${cid}/weeks/${w}/commands`, { method: 'POST', body: json({ command, slide }) }),
+  runExamCommand: (cid: string, exam: string, command: string, question?: number) =>
+    request<CommandRun>(`/api/courses/${cid}/exams/${exam}/commands`, { method: 'POST', body: json({ command, question }) }),
+  commandRun: (id: string) => request<CommandRun>(`/api/commands/${id}`),
+  applyCommand: (id: string, choice?: number) => request<CommandRun>(`/api/commands/${id}/apply`, { method: 'POST', body: json(choice === undefined ? {} : { choice }) }),
+  rejectCommand: (id: string) => request<CommandRun>(`/api/commands/${id}/reject`, { method: 'POST' }),
   syllabus: (cid: string) => request<SyllabusInfo>(`/api/courses/${cid}/syllabus`),
   makeSyllabus: (cid: string) => request<SyllabusVersion & { plan: SyllabusPlan }>(`/api/courses/${cid}/syllabus`, { method: 'POST' }),
   sourcePlan: (cid: string, w: number) => request<SourcePlan>(`/api/courses/${cid}/weeks/${w}/sources`),

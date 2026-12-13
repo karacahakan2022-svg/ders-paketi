@@ -103,6 +103,8 @@ def _fake(task: str, user: str) -> str:
             "weeks": [{"week": 1, "topic_tr": "Yatçılığa giriş"}, {"week": 2, "topic_tr": "Marina türleri"}, {"week": 8, "topic_tr": "", "note": "Ara sınav"}],
             "assessments": [{"kind": "vize", "weight": 40}, {"kind": "final", "weight": 60}, {"kind": "yok", "weight": 5}],
         }, ensure_ascii=False)
+    if task.startswith("komut_"):
+        return _fake_komut(task, user)
     if task == "exam_fix":
         return "[]"
     if task == "exam_open":
@@ -121,6 +123,31 @@ def _fake(task: str, user: str) -> str:
     # ilk içerik sayfasına kaynak satırı (sayfa altı kaynak seçeneğini sınamak için)
     src = re.sub(r"^(num: .+)$", r"\1\nsource: " + ("TÜİK (2025)" if task in ("tr", "fix_tr") else "TurkStat (2025)"), src, count=1, flags=re.M)
     return src
+
+
+def _fake_komut(task: str, user: str) -> str:
+    """Hafta komutu: seçilen (yoksa 3.) sayfanın ilk maddesine kısa bir ek; sınav komutu: soruların kökünü değiştirir."""
+    if task in ("komut_tr", "komut_en"):
+        if "İNGİLİZCE KAYNAK (ESKİ):\n" in user:
+            md, idx = user.split("İNGİLİZCE KAYNAK (ESKİ):\n", 1)[1], 2
+        else:
+            md = user.split("KAYNAK DOSYA:\n", 1)[1]
+            m = re.search(r"SEÇİLEN SAYFA: (\d+)\.", user)
+            idx = int(m.group(1)) - 1 if m else 2
+        parts = re.split(r"(?=^## slide:)", md, flags=re.M)
+        k = idx + 1          # parts[0] ön madde
+        if k < len(parts):
+            parts[k] = re.sub(r"^(- .+?)\.$", r"\1 ve sadeleştirilmiştir." if "İNGİLİZCE" not in user else r"\1, as revised.",
+                              parts[k], count=1, flags=re.M)
+        return "".join(parts)
+    items = json.loads(user.split("SORULAR:\n", 1)[1].split("\n\nİLGİLİ SUNUM:", 1)[0])
+    if task == "komut_soru_yenile":
+        out = [{**items[0], "stem_tr": f"Yeni soru {j}: " + items[0].get("stem_tr", ""), "stem_en": f"New question {j}: " + items[0].get("stem_en", ""),
+                "problem": "alternatif"} for j in (1, 2, 3)]
+    else:
+        out = [{**items[0], "stem_tr": "Sadeleştirilmiş kök: " + items[0].get("stem_tr", ""),
+                "stem_en": "Simplified stem: " + items[0].get("stem_en", ""), "problem": "kök uzundu"}]
+    return json.dumps(out, ensure_ascii=False)
 
 
 def _fake_facts(user: str) -> str:
