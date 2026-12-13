@@ -1,5 +1,6 @@
 """3. aşama: A/B sınav ve cevap anahtarı (sahte model, gerçek kitapçık betiği ve LibreOffice)."""
 import io
+import json
 import os
 import zipfile
 
@@ -97,6 +98,7 @@ def test_exam_flow(client):
     plan = [o for o in d["outputs"] if o["doc"] == "kapsam_tablosu"]
     assert sorted(o["filename"] for o in plan) == ["LOJ400_Vize_Sinav_Plani.docx", "LOJ400_Vize_Sinav_Plani.pdf"]
     cov = d["coverage"]
+    assert sum(cov["difficulty"]["totals"].values()) == 8 and cov["difficulty"]["mix"] == "dengeli"
     assert cov["total"] == 8 and sum(cov["bloom_totals"].values()) == 8
     assert sorted(q["no"] for q in cov["questions"]) == sorted(str(i) for i in range(1, 9))
     assert [q["week"] for q in cov["questions"]] == ["01", "01", "02", "02", "03", "03", "04", "04"]
@@ -168,3 +170,30 @@ def test_free_slide_count():
     assert CourseProfile(slides_per_week=33).slides_per_week == 33
     with pytest.raises(ProduceError):
         final_settings(CourseProfile(), "X", {"slides_per_week": 41})
+
+
+def test_difficulty_targets_and_cold(monkeypatch):
+    from app import kapsam, llm, sinav
+    assert kapsam.diff_targets("dengeli", 20) == {"kolay": 6, "orta": 10, "zor": 4}
+    assert kapsam.diff_targets("dengeli", 8) == {"kolay": 2, "orta": 4, "zor": 2}
+    assert sum(kapsam.diff_targets("zor", 12).values()) == 12
+    assert kapsam.norm_diff("Hard") == "zor" and kapsam.norm_diff(None) == "orta"
+    items = [{"week": "01", "stem_tr": f"Soru {i}", "options_tr": ["doğru", "b", "c", "d"], "oc": "ÖÇ1", "bloom": "uygulama",
+              "difficulty": "kolay"} for i in range(4)]
+
+    # sahte çözücü: 1. soruda doğru seçeneği emin seçer, 2.'de doğru ama emin değil, 3.'te yanlış
+    def fake_write(system, user, usage, task="", model=None, effort=None):
+        assert task == "cold" and "DERS SUNUMLARI" not in user
+        blocks = user.split("\n\n")
+        letter = lambda b: next(l[3] for l in b.splitlines() if l.strip().endswith("doğru"))  # noqa: E731
+        wrong = "A" if letter(blocks[2]) != "A" else "B"
+        return json.dumps([{"q": 1, "answer": letter(blocks[0]), "sure": True}, {"q": 2, "answer": letter(blocks[1]), "sure": False},
+                           {"q": 3, "answer": wrong, "sure": True}])
+    monkeypatch.setattr(llm, "write", fake_write)
+    assert sinav.cold_solve(items, "tr", llm.Usage(), seed=3) == [0]
+
+    items[0]["cold_solved"] = True
+    cov = kapsam.coverage(["Bir"], items, [], [1], "dengeli")
+    assert cov["difficulty"]["totals"] == {"kolay": 4, "orta": 0, "zor": 0}
+    assert cov["difficulty"]["target"] == {"kolay": 1, "orta": 2, "zor": 1} and cov["difficulty"]["cold"] == ["1"]
+    assert any("Zorluk dağılımı" in w for w in cov["warnings"]) and any("Sunum görülmeden" in w for w in cov["warnings"])

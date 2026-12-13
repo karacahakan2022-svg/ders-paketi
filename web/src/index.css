@@ -370,3 +370,5 @@ html { scroll-behavior: smooth; }
 .wf-src .warn { color: #8a4b00; }
 .wf-act { display: flex; flex-direction: column; gap: 0.125rem; align-items: flex-end; white-space: nowrap; }
 @media (max-width: 760px) { .wf { margin-left: 0; } .wf-item { grid-template-columns: 1fr; } .wf-act { flex-direction: row; align-items: center; } }
+.cov-diff { margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; }
+.cov-diff .warn { color: #8a4b00; }

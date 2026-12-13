@@ -181,7 +181,7 @@ export type ExamCode = 'V' | 'F'
 
 export type ExamOutput = { id: string; doc: 'sinav' | 'cevap_anahtari' | 'kapsam_tablosu' | 'soru_aktarimi'; fmt: 'docx' | 'pdf' | 'xml' | 'zip'; filename: string; size_bytes: number; variant: string }
 
-export type ExamDefaults = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; weight: number }
+export type ExamDefaults = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; weight: number; difficulty?: string }
 
 export type ExamDraft = {
   id: string
@@ -200,7 +200,7 @@ export type ExamRow = { exam: ExamCode; defaults: ExamDefaults; draft: ExamDraft
 
 export type ExamsInfo = { drafted_weeks: number[]; langs: string[]; student_lang: string; exams: ExamRow[] }
 
-export type ExamInput = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; instruction: string }
+export type ExamInput = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; difficulty?: string; instruction: string }
 
 export type WeekVideo = {
   id: string
@@ -232,5 +232,8 @@ export type Coverage = {
   bloom_totals: Record<BloomKey, number>
   total: number
   warnings: string[]
-  questions: { no: string; kind: 'mc' | 'open'; week: string; oc: string; bloom: BloomKey; difficulty: string }[]
+  questions: { no: string; kind: 'mc' | 'open'; week: string; oc: string; bloom: BloomKey; difficulty: string; cold?: boolean }[]
+  difficulty?: { mix: string; totals: Record<DiffKey, number>; target: Record<DiffKey, number>; cold: string[] }
 }
+
+export type DiffKey = 'kolay' | 'orta' | 'zor'

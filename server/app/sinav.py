@@ -58,6 +58,7 @@ def exam_defaults(profile: CourseProfile, exam: str, drafted: list[int]) -> dict
         "date": (a.date if a else "") or "",
         "minutes": 60,
         "weight": (a.weight if a else 0) or 0,
+        "difficulty": "dengeli",          # Otomatik: %30 kolay, %50 orta, %20 zor
     }
 
 
@@ -76,6 +77,10 @@ def final_exam_settings(profile: CourseProfile, exam: str, drafted: list[int], b
         st["questions"] = 0
     if body.get("minutes"):
         st["minutes"] = int(body["minutes"])
+    if body.get("difficulty") and body["difficulty"] != "oto":
+        st["difficulty"] = str(body["difficulty"])
+    if st["difficulty"] not in kapsam.DIFF_MIX:
+        raise ProduceError("Zorluk dağılımı kolay, dengeli ya da zor olmalı.")
     if st["questions"] not in QUESTION_CHOICES:
         raise ProduceError("Çoktan seçmeli soru sayısı 0, 8, 12, 16, 20, 24, 28, 32 ya da 40 olmalı.")
     if st.get("open_questions", 0) not in OPEN_CHOICES:
@@ -185,6 +190,8 @@ def normalize(item: dict, langs: list[str]) -> dict:
             it[f"{f}_{other}"] = it.get(f"{f}_{src}")
     it["oc"] = kapsam.norm_oc(it.get("oc"))
     it["bloom"] = kapsam.norm_bloom(it.get("bloom"))
+    it["difficulty"] = kapsam.norm_diff(it.get("difficulty"))
+    it.pop("cold_solved", None)
     it["numeric"] = bool(it.get("numeric"))
     return it
 
@@ -249,6 +256,33 @@ def blind_solve(items: list[dict], lang: str, slides: dict[str, str], usage: llm
         elif a.get("sure") is False:
             flagged[q - 1] = f"Kör çözüm doğru buldu ama emin değil: {a.get('note', '')}".strip()
     return flagged
+
+
+def cold_solve(items: list[dict], lang: str, usage: llm.Usage, seed: int) -> list[int]:
+    """Sunumları görmeyen çözücü (Sonnet, düşük effort) doğru ve emin cevap verdiyse soru çok kolay sayılır."""
+    if not items:
+        return []
+    rnd = random.Random(seed)
+    shown = []
+    for it in items:
+        perm = list(range(4)); rnd.shuffle(perm)
+        opts = it[f"options_{lang}"]
+        shown.append({**it, "_shown": [opts[k] for k in perm], "_correct": "ABCD"[perm.index(0)]})
+    try:
+        answers = parse_json_list(llm.write(sp.COLD_SOLVER, sp.build_cold(shown, lang), usage, "cold",
+                                            model=llm.SOLVER_MODEL, effort="low"))
+    except (ProduceError, llm.LLMError):
+        log.warning("kolaylık denetimi yapılamadı")
+        return []
+    out = []
+    for a in answers:
+        try:
+            q = int(a.get("q"))
+        except (TypeError, ValueError):
+            continue
+        if 1 <= q <= len(shown) and a.get("sure") is True and str(a.get("answer", "")).strip().upper()[:1] == shown[q - 1]["_correct"]:
+            out.append(q - 1)
+    return sorted(set(out))
 
 
 # --- Yazılı sorular -----------------------------------------------------------------------
@@ -394,7 +428,9 @@ def produce(job: dict, step) -> dict:
 
 
 def _write_mc(course, profile, st, exam, plan, langs, student, slides, instruction, usage, step):
-    raw = parse_json_list(llm.write(sp.WRITER, sp.build_writer(course, profile.model_dump(), plan, langs, slides, instruction), usage, "exam"))
+    targets = kapsam.diff_targets(st.get("difficulty", "dengeli"), st["questions"])
+    raw = parse_json_list(llm.write(sp.WRITER, sp.build_writer(course, profile.model_dump(), plan, langs, slides, instruction,
+                                                                difficulty=targets), usage, "exam"))
     items = [normalize(x, langs) for x in raw]
     # haftalara göre sırala ve dağılıma uydur
     by_week: dict[str, list[dict]] = {}
@@ -438,6 +474,10 @@ def _write_mc(course, profile, st, exam, plan, langs, student, slides, instructi
         probs = {i: item_problems(it, langs, slides) for i, it in enumerate(items)}
     findings = [f"Soru {i + 1} ({items[i]['basis']}): {v}" for i, v in sorted(blind.items())]
     findings += [f"Soru {i + 1} ({items[i]['basis']}): {'; '.join(p)}" for i, p in sorted(probs.items()) if p]
+    step("Kolaylık denetimi yapılıyor")
+    for i in cold_solve(items, student, usage, seed=len(items) * 17):
+        items[i]["cold_solved"] = True
+        findings.append(f"Soru {i + 1} ({items[i]['basis']}): sunum görülmeden doğru çözüldü; çok kolay ya da seçenekler ipucu veriyor olabilir.")
     return items, first_blind, blind, findings
 
 
@@ -508,7 +548,7 @@ def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind
                 outs.append(o)
         name = "Vize" if exam == "V" else "Final"
         step("Sınav planı hazırlanıyor")
-        cov = kapsam.coverage([o.tr or o.en for o in profile.learning_outcomes], items, opens, st["weeks"])
+        cov = kapsam.coverage([o.tr or o.en for o in profile.learning_outcomes], items, opens, st["weeks"], st.get("difficulty", "dengeli"))
         plan_lang = "tr" if "tr" in langs else "en"
         plan_name = f"{prefix}_{'Vize' if exam == 'V' else 'Final'}{'' if version == 1 else f'_v{version}'}_Sinav_Plani.docx"
         plan_docx = ws.dir / "out" / plan_name
