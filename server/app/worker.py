@@ -70,6 +70,13 @@ def _sinav(job: dict, p: Progress) -> dict:
     return sinav.produce(job, p.step)
 
 
+@handler("quiz")
+def _quiz(job: dict, p: Progress) -> dict:
+    """Haftalık quiz: 5-8 soru, ikisi önceki haftalardan."""
+    from . import quiz
+    return quiz.produce(job, p.step)
+
+
 def claim() -> dict | None:
     with db.conn() as c:
         # Takılı kalan işleri (işçi çöktüyse) yeniden kuyruğa al ya da hataya düşür.

@@ -821,6 +821,56 @@ def list_week_drafts(course_id: str, week: int, user: User = Depends(current_use
     return [{**d, "outputs": outs.get(d["id"], [])} for d in drafts]
 
 
+# --- Haftalık quiz ------------------------------------------------------------------
+
+class QuizIn(BaseModel):
+    questions: int = Field(default=6, ge=5, le=8)
+    instruction: str = Field(default="", max_length=1000)
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/quiz")
+def get_quiz(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    _week_no(week)
+    d = db.fetchone(
+        """select id::text, week, version, lang, items, review_weeks, created_at from public.quiz_drafts
+           where course_id=%s and week=%s order by version desc limit 1""", (course_id, week))
+    if d:
+        d["outputs"] = db.fetchall(
+            "select id::text, doc, fmt, filename, size_bytes from public.outputs where quiz_draft_id=%s order by doc, fmt", (d["id"],))
+        d["items"] = [{"week": it.get("week"), "review": bool(it.get("review")), "difficulty": it.get("difficulty", ""),
+                       "stem": it.get(f"stem_{d['lang']}") or ""} for it in d["items"]]
+    job = db.fetchone(
+        """select id::text, status, step, error, created_at from public.jobs
+           where course_id=%s and kind='quiz' and week=%s order by created_at desc limit 1""", (course_id, week))
+    return {"draft": d, "job": job}
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/quiz", status_code=201)
+def produce_quiz(course_id: str, week: int, body: QuizIn, user: User = Depends(current_user)) -> dict:
+    course = _course_out(_own_course(course_id, user))
+    _week_no(week)
+    _producible(course)
+    if not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s limit 1", (course_id, week)):
+        raise HTTPException(409, "Quiz haftanın sunumundan yazılır. Önce bu haftayı hazırlayın.")
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        busy = c.execute(
+            "select course_id::text, kind, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+        ).fetchall()
+        if any(r["course_id"] == course_id and r["kind"] == "quiz" and r["week"] == week for r in busy):
+            raise HTTPException(409, "Bu haftanın quizi zaten hazırlanıyor.")
+        if len(busy) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, week, payload)
+               values (%s,%s,'quiz',%s,%s) returning id::text, kind, status, step, week, created_at""",
+            (course_id, user.id, week, Jsonb({"week": week, "questions": body.questions, "instruction": body.instruction.strip()})),
+        ).fetchone()
+        c.commit()
+    return job
+
+
 # --- Olguların kaynakları ------------------------------------------------------------
 
 def _is_uuid(v: str) -> bool:
