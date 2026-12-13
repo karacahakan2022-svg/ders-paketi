@@ -2,7 +2,7 @@
 
 İş kuyruğu Postgres'teki public.jobs tablosudur. İşçi bir işi `for update skip locked`
 ile alır; aynı anda birden çok işçi çalışsa da bir işi yalnız biri yürütür.
-Haftalık üretim, sınav ve syllabus işleyicileri sonraki aşamalarda eklenir.
+Haftalık üretim 2. aşamada eklendi; sınav ve syllabus sonraki aşamalarda.
 """
 from __future__ import annotations
 
@@ -49,6 +49,13 @@ def _deneme(job: dict, p: Progress) -> dict:
     return {"mesaj": "İşçi çalışıyor."}
 
 
+@handler("hafta")
+def _hafta(job: dict, p: Progress) -> dict:
+    """Bir haftanın sunumu ve anlatım notu (2. aşama)."""
+    from . import hafta
+    return hafta.produce(job, p.step)
+
+
 def claim() -> dict | None:
     with db.conn() as c:
         # Takılı kalan işleri (işçi çöktüyse) yeniden kuyruğa al ya da hataya düşür.
@@ -88,9 +95,25 @@ def run_one() -> bool:
         log.error("iş hata verdi: %s\n%s", job["id"], traceback.format_exc())
         db.execute(
             "update public.jobs set status='hata', error=%s, finished_at=now() where id=%s",
-            (str(e)[:2000], job["id"]),
+            (_user_message(e)[:2000], job["id"]),
         )
     return True
+
+
+def _user_message(e: Exception) -> str:
+    """Hocaya gösterilecek hata metni; iç ayrıntı günlükte kalır."""
+    from .hafta import ProduceError
+    from .llm import LLMError
+    if isinstance(e, (ProduceError, LLMError)):
+        return str(e)
+    name = type(e).__name__
+    if name == "AuthenticationError":
+        return "Model anahtarı geçersiz. Render'daki ANTHROPIC_API_KEY değerini kontrol edin."
+    if name in ("RateLimitError", "OverloadedError", "InternalServerError", "APIConnectionError", "APITimeoutError"):
+        return "Model hizmeti şu an yanıt vermiyor. Birkaç dakika sonra yeniden deneyin."
+    if name == "PermissionDeniedError" or "credit" in str(e).lower() or "spend" in str(e).lower():
+        return "Model hesabının harcama sınırına ulaşıldı. Anthropic Console'da sınırı ya da bakiyeyi kontrol edin."
+    return "Beklenmeyen bir hata oluştu; yeniden deneyin. Sürerse yöneticiye bildirin."
 
 
 def main() -> None:

@@ -580,3 +580,127 @@ def test_job(course_id: str, user: User = Depends(current_user)) -> dict:
         "insert into public.jobs(course_id, owner_id, kind) values (%s,%s,'deneme') returning id::text, kind, status",
         (course_id, user.id),
     ) or {}
+
+
+# --- Haftalık üretim (2. aşama) ------------------------------------------------------
+
+MAX_ACTIVE_JOBS = 3
+
+
+class ProduceIn(BaseModel):
+    # Haftanın üretim ayarları; boş ya da "oto" alan ders varsayılanını kullanır.
+    settings: dict[str, Any] = Field(default_factory=dict)
+    instruction: str = Field(default="", max_length=2000)
+
+
+def _week_no(week: int) -> int:
+    if not 1 <= week <= 16:
+        raise HTTPException(404, "Hafta bulunamadı.")
+    return week
+
+
+def _outputs_of(draft_ids: list[str]) -> dict[str, list[dict]]:
+    if not draft_ids:
+        return {}
+    rows = db.fetchall(
+        """select id::text, draft_id::text, doc, fmt, filename, size_bytes, created_at
+           from public.outputs where draft_id = any(%s::uuid[]) order by doc desc, fmt""",
+        (draft_ids,),
+    )
+    out: dict[str, list[dict]] = {}
+    for r in rows:
+        out.setdefault(r.pop("draft_id"), []).append(r)
+    return out
+
+
+@app.get("/api/courses/{course_id}/weeks")
+def list_weeks(course_id: str, user: User = Depends(current_user)) -> list[dict]:
+    course = _course_out(_own_course(course_id, user))
+    prof = course["profile"]
+    drafts = db.fetchall(
+        """select distinct on (week) id::text, week, version, language_layout, settings, findings, to_verify, created_at
+           from public.week_drafts where course_id=%s order by week, version desc""",
+        (course_id,),
+    )
+    jobs = db.fetchall(
+        """select distinct on (week) id::text, week, status, step, error, created_at, finished_at
+           from public.jobs where course_id=%s and kind='hafta' order by week, created_at desc""",
+        (course_id,),
+    )
+    outs = _outputs_of([d["id"] for d in drafts])
+    by_d = {d["week"]: d for d in drafts}
+    by_j = {j["week"]: j for j in jobs}
+    topics = {w["week"]: w for w in prof.get("weeks", [])}
+    n = max(14, len(prof.get("weeks", [])), *(list(by_d) or [0]))
+    res = []
+    for w in range(1, min(n, 16) + 1):
+        d = by_d.get(w)
+        if d:
+            d = {**d, "outputs": outs.get(d["id"], [])}
+        res.append({
+            "week": w,
+            "topic_tr": topics.get(w, {}).get("topic_tr", ""),
+            "topic_en": topics.get(w, {}).get("topic_en", ""),
+            "note": topics.get(w, {}).get("note", ""),
+            "draft": d,
+            "job": by_j.get(w),
+        })
+    return res
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/drafts")
+def list_week_drafts(course_id: str, week: int, user: User = Depends(current_user)) -> list[dict]:
+    _own_course(course_id, user)
+    _week_no(week)
+    drafts = db.fetchall(
+        """select id::text, week, version, language_layout, settings, instruction, findings, to_verify, usage, created_at
+           from public.week_drafts where course_id=%s and week=%s order by version desc""",
+        (course_id, week),
+    )
+    outs = _outputs_of([d["id"] for d in drafts])
+    return [{**d, "outputs": outs.get(d["id"], [])} for d in drafts]
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/produce", status_code=201)
+def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depends(current_user)) -> dict:
+    from .hafta import ProduceError, final_settings
+    course = _course_out(_own_course(course_id, user))
+    _week_no(week)
+    if course["missing"]:
+        raise HTTPException(409, "Üretimden önce ders profilinde şu alanlar gerekli: " + ", ".join(course["missing"]) + ".")
+    try:
+        st = final_settings(CourseProfile.model_validate(course["profile"]), course["name_en"], body.settings)
+    except ProduceError as e:
+        raise HTTPException(422, str(e))
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        busy = c.execute(
+            "select course_id::text, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+        ).fetchall()
+        if any(r["course_id"] == course_id and r["week"] == week for r in busy):
+            raise HTTPException(409, "Bu hafta zaten hazırlanıyor.")
+        if len(busy) >= MAX_ACTIVE_JOBS:
+            raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} hafta hazırlanabilir. Biri bitince yeniden deneyin.")
+        job = c.execute(
+            """insert into public.jobs(course_id, owner_id, kind, week, payload)
+               values (%s,%s,'hafta',%s,%s) returning id::text, kind, status, step, week, created_at""",
+            (course_id, user.id, week, Jsonb({"week": week, "settings": body.settings, "instruction": body.instruction.strip()})),
+        ).fetchone()
+        c.commit()
+    _log_decision(course_id, user, body.instruction.strip() or f"{week}. haftayı üret",
+                  "Üretim kuyruğa alındı: " + ", ".join(f"{k}={v}" for k, v in st.items()), job_id=job["id"])
+    return {**job, "settings": st}
+
+
+@app.get("/api/outputs/{output_id}/download")
+def download_output(output_id: str, user: User = Depends(current_user)) -> dict:
+    try:
+        uuid.UUID(output_id)
+    except ValueError:
+        raise HTTPException(404, "Dosya bulunamadı.")
+    row = db.fetchone(
+        "select storage_path, filename from public.outputs where id=%s and owner_id=%s", (output_id, user.id)
+    )
+    if not row:
+        raise HTTPException(404, "Dosya bulunamadı.")
+    return {"url": storage().signed_url(row["storage_path"], row["filename"]), "filename": row["filename"]}

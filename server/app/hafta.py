@@ -1,0 +1,348 @@
+"""Haftalık sunum ve anlatım notu üretimi (işçide çalışır).
+
+Akış: ders profili ve ayarlar → model Türkçe kaynağı yazar → (iki dilliyse) İngilizce eşi →
+araç kutusu denetimi (check2) ve sayfa taşması → en çok iki düzeltme turu → pptx, docx, pdf →
+depoya yükleme, taslak ve çıktı kayıtları.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import date, timedelta
+from pathlib import Path
+
+from psycopg.types.json import Jsonb
+
+from . import db, formats, llm, prompts
+from .config import TOOLKIT_DIR
+from .profile import CourseProfile, resolve_settings
+from .storage import storage
+
+log = logging.getLogger("hafta")
+
+FIX_ROUNDS = 2
+SOURCE_BUDGET = 160_000          # modele giden kaynak metninin üst sınırı (karakter)
+PER_SOURCE = 60_000
+MIME = {
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pdf": "application/pdf",
+}
+SETTING_CHOICES = {
+    "language_layout": {"TR", "EN", "TR-EN"},
+    "narration": {"sade", "standart", "akademik"},
+    "treatment": {"ozet", "dengeli", "derin"},
+    "density": {"az", "orta", "cok"},
+    "slides_per_week": {6, 10, 12, 20, 24},
+}
+AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+class ProduceError(RuntimeError):
+    pass
+
+
+# --- Ayarlar ---------------------------------------------------------------------
+
+def final_settings(profile: CourseProfile, name_en: str, overrides: dict | None) -> dict:
+    """Ders varsayılanı ("oto" çözülmüş) üzerine haftanın seçimleri; "oto" seçim varsayılanı bırakır."""
+    st = resolve_settings(profile, name_en)
+    for k, v in (overrides or {}).items():
+        if k not in SETTING_CHOICES or v in (None, "", "oto"):
+            continue
+        if k == "slides_per_week":
+            v = int(v)
+        if v not in SETTING_CHOICES[k]:
+            raise ProduceError(f"Geçersiz ayar: {k}={v}")
+        st[k] = v
+    return st
+
+
+def lecture_date(profile: CourseProfile, week: int, lang: str) -> str:
+    try:
+        d0 = date.fromisoformat(profile.term_start)
+    except ValueError:
+        return ""
+    d = d0 + timedelta(weeks=week - 1)
+    return f"{d.day} {AYLAR[d.month - 1]} {d.year}" if lang == "tr" else f"{d.day} {MONTHS[d.month - 1]} {d.year}"
+
+
+def file_prefix(code: str) -> str:
+    tr = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+    return re.sub(r"[^A-Za-z0-9]", "", code.translate(tr)).upper() or "DERS"
+
+
+# --- Araç kutusu ------------------------------------------------------------------
+
+def toolkit_config(course: dict, profile: CourseProfile, owner: dict, inst: dict | None, accent: str | None) -> dict:
+    uni_tr = (inst or {}).get("name") or ""
+    uni_en = (inst or {}).get("name_en") or uni_tr
+    instructor = profile.instructor or " ".join(x for x in [owner.get("title") or "", owner.get("full_name") or ""] if x).strip()
+    cfg = {
+        "code": course["code"], "name_tr": course["name_tr"], "name_en": course["name_en"] or course["name_tr"],
+        "university_tr": uni_tr, "university_en": uni_en,
+        "faculty_tr": profile.faculty_tr, "faculty_en": profile.faculty_en or profile.faculty_tr,
+        "dept_tr": profile.dept_tr, "dept_en": profile.dept_en or profile.dept_tr,
+        "instructor": instructor or "Öğretim elemanı", "instructor_short": instructor or "Öğretim elemanı",
+        "company": uni_en or uni_tr, "file_prefix": file_prefix(course["code"]),
+        "v2_weeks": [], "no_scope_weeks": [], "shared_weeks": {},
+        "theme": {"accent": accent} if accent else {"accent": "0E5A6B"},
+    }
+    cfg["inst_tr"] = " · ".join(x for x in (cfg["university_tr"], cfg["faculty_tr"], cfg["dept_tr"]) if x)
+    cfg["inst_en"] = " · ".join(x for x in (cfg["university_en"], cfg["faculty_en"], cfg["dept_en"]) if x)
+    return cfg
+
+
+class Workspace:
+    """Araç kutusunun işe özel kopyası; ders.json burada durur."""
+
+    def __init__(self, cfg: dict) -> None:
+        self.dir = Path(tempfile.mkdtemp(prefix="hafta-"))
+        for sub in ("build", "build2", "tools"):
+            shutil.copytree(TOOLKIT_DIR / sub, self.dir / sub, ignore=shutil.ignore_patterns("__pycache__", "calc"))
+        (self.dir / "ders.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+        for d in ("src", "json", "out"):
+            (self.dir / d).mkdir()
+
+    def run(self, *args: str, timeout: int = 300, check: bool = True) -> str:
+        r = subprocess.run([sys.executable, *args], cwd=self.dir, capture_output=True, text=True, timeout=timeout)
+        if check and r.returncode != 0:
+            log.error("araç hatası %s: %s", args[0], r.stderr[-3000:])
+            raise ProduceError(f"Belge üretilemedi ({Path(args[0]).name}). Kaynak biçimi bozuk olabilir.")
+        return r.stdout
+
+    def soffice_pdf(self, path: Path) -> Path:
+        r = subprocess.run(["soffice", "--headless", "--norestore", f"-env:UserInstallation=file://{self.dir}/lo",
+                            "--convert-to", "pdf", "--outdir", str(path.parent), str(path)],
+                           capture_output=True, text=True, timeout=300)
+        pdf = path.with_suffix(".pdf")
+        if not pdf.exists():
+            log.error("soffice: %s %s", r.stdout, r.stderr)
+            raise ProduceError("PDF üretilemedi.")
+        return pdf
+
+    def close(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def clean_md(text: str) -> str:
+    t = text.strip()
+    t = re.sub(r"^```[a-z]*\n", "", t)
+    t = re.sub(r"\n```\s*$", "", t)
+    i = t.find("---\n")
+    if i > 0:
+        t = t[i:]
+    if not t.startswith("---\n"):
+        raise ProduceError("Model geçerli bir kaynak dosya döndürmedi.")
+    return t.rstrip() + "\n"
+
+
+def parse_md(ws: Workspace, md: str, name: str) -> dict:
+    src = ws.dir / "src" / f"{name}.md"
+    src.write_text(md, encoding="utf-8")
+    out = ws.dir / "json" / f"{name}.json"
+    ws.run("build2/parse2.py", str(src), str(out))
+    data = json.loads(out.read_text(encoding="utf-8"))
+    if len(data["slides"]) < 4 or data["slides"][0]["type"] != "title":
+        raise ProduceError("Model geçerli bir hafta yazmadı (kapak ya da sayfalar eksik).")
+    return data
+
+
+def check(ws: Workspace, tr: str | None, en: str | None) -> list[str]:
+    a = ws.dir / "src" / ("tr.md" if tr else "en.md")
+    b = (ws.dir / "src" / "en.md") if (tr and en) else None
+    out = ws.run("build2/check2.py", str(a), str(b) if b else "-", check=False)
+    return [ln[6:] for ln in out.splitlines() if ln.startswith("CHECK ")]
+
+
+def overflow(ws: Workspace, pdf: Path, data: dict, langs: list[str]) -> list[tuple[str, str]]:
+    out = ws.run("tools/overflow_check.py", str(pdf), check=False)
+    m = re.search(r"overflow pages: \[(.*?)\]", out)
+    if not m:
+        return []
+    pages = [int(x) for x in m.group(1).split(",") if x.strip()]
+    printed = [s for s in data["slides"] if s["type"] != "refs"]
+    res = []
+    for pg in pages:
+        idx = (pg - 1) // len(langs)
+        lang = langs[(pg - 1) % len(langs)]
+        if idx < len(printed):
+            res.append((lang, f"slide {idx + 1} ({printed[idx]['title']}) overflows the page: shorten its blocks or items"))
+    return res
+
+
+def to_verify(data: dict | None) -> list[str]:
+    if not data:
+        return []
+    out: list[str] = []
+    for s in data["slides"]:
+        if s["type"] == "refs" and s["title"].strip().lower() in ("doğrulanacaklar", "to verify"):
+            out += [x for x in s["items"] if x.strip().rstrip(".").lower() not in ("yok", "none")]
+    return out
+
+
+# --- Kaynaklar ----------------------------------------------------------------------
+
+def gather_sources(course_id: str, week: int) -> tuple[str, list[str]]:
+    rows = db.fetchall(
+        """select filename, kind, note, text_path, weeks from public.sources
+           where course_id=%s and status='hazir' and text_path is not null
+             and (%s = any(weeks) or weeks = '{}')
+           order by (%s = any(weeks)) desc, created_at""",
+        (course_id, week, week),
+    )
+    parts: list[str] = []
+    used: list[str] = []
+    budget = SOURCE_BUDGET
+    for r in rows:
+        if budget <= 2000:
+            break
+        try:
+            text = storage().get(r["text_path"]).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            log.warning("kaynak metni okunamadı: %s", r["filename"])
+            continue
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()
+        cut = text[: min(PER_SOURCE, budget)]
+        head = f"=== KAYNAK: {r['filename']} (tür: {r['kind']}" + (f"; not: {r['note']}" if r["note"] else "") + ") ==="
+        parts.append(head + "\n" + cut + ("\n[… kaynağın devamı sığmadı]" if len(cut) < len(text) else ""))
+        used.append(r["filename"])
+        budget -= len(cut)
+    return "\n\n".join(parts), used
+
+
+# --- Ana iş ------------------------------------------------------------------------------
+
+def produce(job: dict, step) -> dict:
+    payload = job.get("payload") or {}
+    week = int(payload.get("week", 0))
+    if not 1 <= week <= 16:
+        raise ProduceError("Hafta numarası geçersiz.")
+    course = db.fetchone(
+        "select id::text, owner_id::text, code, name_tr, name_en, term, profile from public.courses where id=%s",
+        (job["course_id"],),
+    )
+    if not course:
+        raise ProduceError("Ders bulunamadı.")
+    owner = db.fetchone("select full_name, title from public.app_users where id=%s", (course["owner_id"],)) or {}
+    profile = CourseProfile.model_validate(course["profile"] or {})
+    st = final_settings(profile, course["name_en"], payload.get("settings"))
+    layout = st["language_layout"]
+    langs = {"TR": ["tr"], "EN": ["en"], "TR-EN": ["tr", "en"]}[layout]
+    instruction = (payload.get("instruction") or "").strip()[:2000]
+
+    inst = db.fetchone("select name, name_en, short_name from public.institutions where id=%s", (profile.institution_id,)) if profile.institution_id else None
+    accent = None
+    if profile.formats.get("sunum", "oto") != "standart":
+        eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
+        accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+    else:
+        eff = formats.effective(None)
+        accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+    accent = accent.lstrip("#").upper() if accent else None
+
+    cfg = toolkit_config(course, profile, owner, inst, accent)
+    ws = Workspace(cfg)
+    usage = llm.Usage()
+    pdict = profile.model_dump()
+    try:
+        step("Kaynaklar okunuyor")
+        sources, used_sources = gather_sources(course["id"], week)
+
+        md: dict[str, str] = {}
+        if "tr" in langs:
+            step("Türkçe sunum ve not yazılıyor")
+            md["tr"] = clean_md(llm.write(prompts.SYSTEM, prompts.build_writer(
+                course, pdict, week, st, "tr", sources, instruction, lecture_date(profile, week, "tr")), usage, "tr"))
+            parse_md(ws, md["tr"], "tr")
+        if "en" in langs:
+            step("İngilizce sunum ve not yazılıyor")
+            if "tr" in md:
+                text = llm.write(prompts.SYSTEM, prompts.build_english(md["tr"], week), usage, "en")
+            else:
+                text = llm.write(prompts.SYSTEM, prompts.build_writer(
+                    course, pdict, week, st, "en", sources, instruction, lecture_date(profile, week, "en")), usage, "en")
+            md["en"] = clean_md(text)
+            parse_md(ws, md["en"], "en")
+
+        prefix = cfg["file_prefix"]
+        stem = f"{prefix}_H{week:02d}_{layout}"
+        pptx = ws.dir / "out" / f"{stem}_Sunum.pptx"
+        notes = ws.dir / "out" / f"{stem}_Anlatim_Notu.docx"
+        first = langs[0]
+        findings: list[tuple[str, str]] = []
+        for rnd in range(FIX_ROUNDS + 1):
+            step("Denetleniyor" if rnd == 0 else f"Düzeltme turu {rnd} denetleniyor")
+            data = {l: parse_md(ws, md[l], l) for l in langs}
+            a = ws.dir / "json" / f"{first}.json"
+            b = ws.dir / "json" / "en.json" if len(langs) == 2 else None
+            ws.run("build2/render2.py", str(a), str(b) if b else "-", str(pptx))
+            pdf = ws.soffice_pdf(pptx)
+            findings = []
+            for f in check(ws, md.get("tr"), md.get("en")):
+                parity = any(x in f for x in ("count", "differs", "numbers", "presence", "shape", " type "))
+                lang = "en" if (" en " in f or (parity and len(langs) == 2)) else first
+                findings.append((lang, f))
+            findings += overflow(ws, pdf, data[first], langs)
+            if not findings or rnd == FIX_ROUNDS:
+                break
+            for lang in langs:
+                mine = [f for l, f in findings if l == lang]
+                if not mine:
+                    continue
+                step(f"Düzeltiliyor ({'Türkçe' if lang == 'tr' else 'İngilizce'}, {len(mine)} bulgu)")
+                md[lang] = clean_md(llm.write(prompts.SYSTEM, prompts.build_fix(md[lang], mine, lang, week), usage, f"fix_{lang}"))
+
+        step("Anlatım notu ve PDF hazırlanıyor")
+        ws.run("build2/notes2.py", str(ws.dir / "json" / f"{first}.json"),
+               str(ws.dir / "json" / "en.json") if len(langs) == 2 else "-", str(notes))
+        ws.run("build/finalize_meta.py", str(pptx), str(notes))
+        ws.run("build2/fix_pptx_app.py", str(pptx))
+        pdf = ws.soffice_pdf(pptx)
+        notes_pdf = ws.soffice_pdf(notes)
+
+        step("Dosyalar kaydediliyor")
+        verify = to_verify(data.get(first))
+        row = db.execute(
+            """insert into public.week_drafts(course_id, owner_id, week, version, language_layout, settings, instruction,
+                                              md_tr, md_en, findings, to_verify, usage, job_id)
+               values (%s,%s,%s,(select coalesce(max(version),0)+1 from public.week_drafts where course_id=%s and week=%s),
+                       %s,%s,%s,%s,%s,%s,%s,%s,%s)
+               returning id::text, version""",
+            (course["id"], course["owner_id"], week, course["id"], week, layout, Jsonb(st), instruction,
+             md.get("tr"), md.get("en"), Jsonb([f for _, f in findings]), Jsonb(verify), Jsonb(usage.as_dict()), job["id"]),
+        )
+        assert row
+        version = row["version"]
+        outs = []
+        for path, doc, fmt in ((pptx, "sunum", "pptx"), (pdf, "sunum", "pdf"), (notes, "anlatim_notu", "docx"), (notes_pdf, "anlatim_notu", "pdf")):
+            fname = path.name.replace(f"_{layout}_", f"_{layout}_v{version}_") if version > 1 else path.name
+            key = f"{course['owner_id']}/{course['id']}/haftalar/{week:02d}/v{version}/{fname}"
+            data_b = path.read_bytes()
+            storage().put(key, data_b, MIME[fmt])
+            o = db.execute(
+                """insert into public.outputs(course_id, owner_id, draft_id, week, doc, fmt, filename, storage_path, size_bytes)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id::text, doc, fmt, filename, size_bytes""",
+                (course["id"], course["owner_id"], row["id"], week, doc, fmt, fname, key, len(data_b)),
+            )
+            outs.append(o)
+        pages = len([s for s in data[first]["slides"] if s["type"] != "refs"]) * len(langs)
+        summary = f"{week}. hafta sürüm {version}: {pages} sayfa ({layout}), " + \
+                  (f"{len(findings)} denetim bulgusu kaldı" if findings else "denetim temiz") + \
+                  (f", {len(verify)} olgu doğrulanmalı" if verify else "")
+        db.execute(
+            "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
+            (course["id"], course["owner_id"], instruction or f"{week}. haftayı üret", summary,
+             Jsonb([o["filename"] for o in outs]), job["id"]),
+        )
+        return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
+                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources,
+                "outputs": outs, "usage": usage.as_dict()}
+    finally:
+        ws.close()

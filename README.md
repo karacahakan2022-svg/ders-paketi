@@ -56,3 +56,10 @@ cd web && npm ci && npm run build
 - API açılışta veriyi yükler (`app/seed.py`); dosyalar değişmediyse hiçbir şey yapmaz. Hocaların eklediği kurumlara ve "kurum onayladı" durumundaki profillere dokunmaz.
 - Etkin format: varsayılan → üniversite → fakülte → bölüm; alt katman yalnız farkı tutar (`app/formats.py`).
 - Logo dağıtılmaz; hoca kendi logosunu ve şablonlarını yükler (`user_assets`), yalnız kendi derslerinde kullanılır.
+
+## Haftalık üretim (2. aşama)
+- Hoca "Haftalar" sekmesinde bir haftayı hazırlatır; iş kuyruğa girer, işçi yürütür (`kind='hafta'`).
+- Akış (`server/app/hafta.py`): ders profili ve ayarlar → Opus 5.5 Türkçe kaynağı yazar → iki dilliyse İngilizce eşi → araç kutusu denetimi (`check2`) ve sayfa taşması → en çok iki düzeltme turu → pptx, docx, pdf → depo. Model talimatları `server/app/prompts.py`.
+- Tek dilli (TR ya da EN) haftalar için `render2.py`, `notes2.py` ve `check2.py` ikinci dosya yerine `-` alır.
+- Her üretim `week_drafts` tablosunda yeni sürümdür; dosyalar `outputs` tablosunda, indirme imzalı bağlantıyla.
+- Ortam değişkenleri (işçi): `ANTHROPIC_API_KEY` (zorunlu), `WRITER_MODEL` (varsayılan `claude-opus-5-5`), `WRITER_EFFORT` (varsayılan `high`). Yerel deneme ve testlerde `LLM_FAKE=1` model çağırmaz, araç kutusunun örnek haftasını kullanır.

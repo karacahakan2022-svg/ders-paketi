@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import type { Assessment, AssessmentKind, Profile } from '../lib/types'
 import { useCourse } from './CourseLayout'
 import { FormatSection } from '../components/FormatSection'
+import { LABEL, LANGS, SETTINGS, SLIDES } from '../lib/settings'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -17,45 +18,6 @@ const SECTIONS = [
 ] as const
 
 type Head = { code: string; name_tr: string; name_en: string; term: string }
-
-const SETTINGS = [
-  {
-    key: 'narration' as const, legend: 'Anlatım', def: 'oto',
-    options: [
-      { v: 'sade', label: 'Sade', text: 'Kısa cümleler, günlük terimlerle açıklama. Konuyu ilk kez gören öğrenci için.' },
-      { v: 'standart', label: 'Standart', text: 'Ders kitabı dili; terimler ilk geçtiği yerde açılır.' },
-      { v: 'akademik', label: 'Akademik', text: 'Alan terminolojisi ve kaynak atıflarıyla akademik düzyazı.' },
-    ],
-  },
-  {
-    key: 'treatment' as const, legend: 'Konu işleme', def: 'oto',
-    options: [
-      { v: 'ozet', label: 'Özet', text: 'Her konunun ana kuralı ve sonucu.' },
-      { v: 'dengeli', label: 'Dengeli', text: 'Kural, nedeni ve bir örnek.' },
-      { v: 'derin', label: 'Derin', text: 'Mekanizma, istisnalar, vaka ve tartışma.' },
-    ],
-  },
-  {
-    key: 'density' as const, legend: 'Bilgi içeriği', def: 'oto',
-    options: [
-      { v: 'az', label: 'Az', text: 'Sayfa başına bir fikir, az rakam.' },
-      { v: 'orta', label: 'Orta', text: 'Sayfa başına iki konu, kaynaklı rakamlar.' },
-      { v: 'cok', label: 'Çok', text: 'Daha çok veri, tablo ve mevzuat ayrıntısı.' },
-    ],
-  },
-]
-
-const LANGS = [
-  { v: 'TR' as const, label: 'Türkçe', text: 'Sunum, anlatım notu ve özet yalnız Türkçe.' },
-  { v: 'EN' as const, label: 'İngilizce', text: 'Sunum, anlatım notu ve özet yalnız İngilizce.' },
-  { v: 'TR-EN' as const, label: 'TR-EN iki dilli', text: 'Her slaytın Türkçesi ve İngilizcesi art arda; iki ayrı anlatım notu.' },
-]
-const SLIDES = ['oto', 6, 10, 12, 20, 24] as const
-
-const LABEL: Record<string, string> = {
-  sade: 'Sade', standart: 'Standart', akademik: 'Akademik', ozet: 'Özet', dengeli: 'Dengeli', derin: 'Derin',
-  az: 'Az', orta: 'Orta', cok: 'Çok', TR: 'Türkçe', EN: 'İngilizce', 'TR-EN': 'TR-EN iki dilli',
-}
 
 export function ProfileForm() {
   const { course, setCourse } = useCourse()
@@ -299,7 +261,7 @@ export function ProfileForm() {
               </label>
             ))}
           </fieldset>
-          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
+          <p className="hint">Sayıya içerik sayfaları ve çözümlü örnek girer; kapak, giriş, terimler ve kaynakça sayfaları dâhil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">
