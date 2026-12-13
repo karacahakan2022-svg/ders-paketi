@@ -18,6 +18,12 @@ export function Sources() {
 
   const load = () => api.sources(course.id).then(setItems).catch((e) => setError(e.message))
   useEffect(() => { load() }, [course.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const indexing = !!items?.some((s) => s.index_status === 'bekliyor' || s.index_status === 'isleniyor')
+  useEffect(() => {
+    if (!indexing) return
+    const t = window.setTimeout(load, 4000)
+    return () => window.clearTimeout(t)
+  }, [indexing, items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="sources">
@@ -63,7 +69,7 @@ function SourceRow({ s, onChange }: { s: Source; onChange: () => void }) {
 
   return (
     <tr>
-      <td><button className="link file" onClick={open}>{s.filename}</button>{s.page_count ? <span className="muted"> {s.page_count} sayfa</span> : null}{err && <div className="error">{err}</div>}</td>
+      <td><button className="link file" onClick={open}>{s.filename}</button>{s.page_count ? <span className="muted"> {s.page_count} sayfa</span> : null}<IndexState s={s} />{err && <div className="error">{err}</div>}</td>
       <td>{editing ? <select value={kind} onChange={(e) => setKind(e.target.value)}>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : KINDS[s.kind] ?? s.kind}</td>
       <td>{editing ? <input aria-label="Haftalar" value={weeks} onChange={(e) => setWeeks(e.target.value)} placeholder="1-3, 5" /> : <span className={s.weeks.length ? '' : 'muted'}>{fmtWeeks(s.weeks)}</span>}</td>
       <td className="num">{fmtSize(s.size_bytes)}</td>
@@ -152,4 +158,10 @@ function Uploader({ courseId, onDone }: { courseId: string; onDone: () => void }
       )}
     </form>
   )
+}
+
+function IndexState({ s }: { s: Source }) {
+  if (s.index_status === 'hazir') return <div className="muted small">Aranabilir: üretimde yalnız haftanın konusuna uyan {s.chunk_count} parçadan seçilir.</div>
+  if (s.index_status === 'hata') return <div className="muted small">Dosya parçalara bölünemedi; üretimde dosyanın başı kullanılır.</div>
+  return <div className="muted small">Hazırlanıyor: dosya aranabilir parçalara bölünüyor.</div>
 }

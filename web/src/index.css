@@ -328,3 +328,4 @@ html { scroll-behavior: smooth; }
 .feedback-row label { display: grid; gap: 0.25rem; font-size: 0.8125rem; }
 .feedback-row input { width: 8rem; }
 @media (max-width: 640px) { .fb-wrap { margin-left: 1rem; } }
+.src-table .muted.small { font-size: 0.8125rem; margin-top: 0.125rem; }
