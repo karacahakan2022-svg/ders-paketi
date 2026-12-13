@@ -172,7 +172,7 @@ export type ProduceInput = { settings: Partial<Record<keyof Settings, string | n
 
 export type ExamCode = 'V' | 'F'
 
-export type ExamOutput = { id: string; doc: 'sinav' | 'cevap_anahtari'; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number; variant: string }
+export type ExamOutput = { id: string; doc: 'sinav' | 'cevap_anahtari' | 'kapsam_tablosu' | 'soru_aktarimi'; fmt: 'docx' | 'pdf' | 'xml' | 'zip'; filename: string; size_bytes: number; variant: string }
 
 export type ExamDefaults = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; weight: number }
 
@@ -186,6 +186,7 @@ export type ExamDraft = {
   open_items: { points: number; basis: string }[]
   created_at: string
   outputs: ExamOutput[]
+  coverage?: Coverage
 }
 
 export type ExamRow = { exam: ExamCode; defaults: ExamDefaults; draft: ExamDraft | null; job: WeekJob | null }
@@ -214,4 +215,15 @@ export type WeekVideos = {
   job: { id: string; status: string; step: string; error: string | null; created_at: string } | null
   suggest_available: boolean
   max: number
+}
+
+export type BloomKey = 'hatirlama' | 'anlama' | 'uygulama' | 'analiz' | 'degerlendirme' | 'yaratma'
+
+export type Coverage = {
+  rows: { oc: string; text: string; cells: Record<BloomKey, string[]>; total: number }[]
+  weeks: Record<string, string[]>
+  bloom_totals: Record<BloomKey, number>
+  total: number
+  warnings: string[]
+  questions: { no: string; kind: 'mc' | 'open'; week: string; oc: string; bloom: BloomKey; difficulty: string }[]
 }

@@ -123,6 +123,7 @@ def _fake_exam(user: str) -> str:
             it["week"] = wk
             it["basis"] = f"W{wk}/{i + 1}"
             it["numeric"] = False
+            it["bloom"] = ("anlama", "uygulama", "analiz", "uygulama")[k % 4]
             out.append(it)
     return json.dumps(out, ensure_ascii=False)
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import type { ExamDraft, ExamOutput, ExamRow, ExamsInfo } from '../lib/types'
+import type { ExamDraft, ExamOutput, ExamRow, ExamsInfo, BloomKey, Coverage } from '../lib/types'
 import { useCourse } from './CourseLayout'
 import { Stepper } from '../components/Stepper'
 import { TimeFeedback } from '../components/TimeFeedback'
@@ -104,6 +104,8 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
       rows.push({ label: `${what} ${b}${lang !== studentLang || doc === 'cevap_anahtari' ? ` (${LANG_NAME[lang] ?? lang})` : ''}`, items: d.outputs.filter((o) => o.doc === doc && o.variant === v) })
     }
   }
+  const plan = d.outputs.filter((o) => o.doc === 'kapsam_tablosu')
+  if (plan.length) rows.push({ label: 'Sınav planı (öğrenme çıktısı ve Bloom)', items: plan })
   const total = d.blind.checked || 0
   const firstWrong = Object.keys(d.blind.first ?? {}).length
   const left = Object.keys(d.blind.remaining ?? {}).length
@@ -118,6 +120,7 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
         ))}
       </ul>
       {err && <p className="error">{err}</p>}
+      {d.coverage && d.coverage.total > 0 && <CoverageTable c={d.coverage} />}
       {total > 0 && <details className="review">
         <summary>
           Kör çözüm: ilk turda {total - firstWrong}/{total} doğru{left > 0 ? `, ${left} soru incelenmeli` : firstWrong > 0 ? ', yeniden yazılan sorular da doğru çözüldü' : ''}
@@ -202,5 +205,43 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
         {err && <span className="error" role="alert">{err}</span>}
       </div>
     </div>
+  )
+}
+
+const BLOOM: [BloomKey, string][] = [
+  ['hatirlama', 'Hatırlama'], ['anlama', 'Anlama'], ['uygulama', 'Uygulama'],
+  ['analiz', 'Analiz'], ['degerlendirme', 'Değerlendirme'], ['yaratma', 'Yaratma'],
+]
+
+// Sınav planı: satırlar öğrenme çıktıları, sütunlar Bloom düzeyleri, hücrelerde A kitapçığındaki soru numaraları.
+function CoverageTable({ c }: { c: Coverage }) {
+  return (
+    <details className="review coverage" open={c.warnings.length > 0}>
+      <summary>
+        Sınav planı: {c.rows.filter((r) => r.total > 0).length}/{c.rows.length} öğrenme çıktısı ölçülüyor
+        {c.warnings.length > 0 ? `, ${c.warnings.length} uyarı` : ''}
+      </summary>
+      {c.warnings.length > 0 && <ul className="results">{c.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+      <div className="cov-scroll">
+        <table className="cov-table">
+          <thead>
+            <tr><th scope="col">Öğrenme çıktısı</th>{BLOOM.map(([k, l]) => <th key={k} scope="col">{l}</th>)}<th scope="col" className="num">Toplam</th></tr>
+          </thead>
+          <tbody>
+            {c.rows.map((r) => (
+              <tr key={r.oc} className={r.total === 0 ? 'cov-empty' : ''}>
+                <th scope="row"><strong>{r.oc}</strong>{r.text && <span className="fine"> {r.text}</span>}</th>
+                {BLOOM.map(([k]) => <td key={k}>{r.cells[k].join(', ')}</td>)}
+                <td className="num">{r.total}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">Toplam</th>{BLOOM.map(([k]) => <td key={k}>{c.bloom_totals[k] || ''}</td>)}<td className="num">{c.total}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="fine">Soru numaraları A kitapçığına göredir; Y yazılı soruları gösterir. Aynı tablo indirilebilir sınav planında da var.</p>
+    </details>
   )
 }
