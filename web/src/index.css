@@ -71,6 +71,13 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .login-mark .spine { position: absolute; inset: 0 auto 0 18%; width: 10px; background: var(--sea-dark); }
 .login-card { align-self: center; justify-self: start; width: min(420px, 100%); margin: 2rem clamp(1.5rem, 6vw, 6rem); display: grid; gap: 1rem; }
 .login-card .brand { font-size: 2.25rem; }
+.login-card .hint { margin: -0.5rem 0 0; font-size: 0.875rem; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--rule); }
+.switch button { padding: 0.5rem 0; color: var(--ink-2); border-bottom: 3px solid transparent; margin-bottom: -1px; border-radius: 0; }
+.switch button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--sea); }
+.switch button:hover:not(.on) { color: var(--ink); }
+.onboard { border-left: 4px solid var(--sea); background: var(--sea-tint); padding: 0.75rem 1rem; margin-bottom: 1.25rem; }
+.onboard p { margin: 0; }
 @media (max-width: 640px) { .login { grid-template-columns: 1fr; grid-template-rows: 72px 1fr; } }
 
 /* Üst çubuk */
@@ -182,3 +189,62 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 html { scroll-behavior: smooth; }
+
+/* Sadelik seçimi */
+.choice { border: 0; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+.choice legend { font-size: 0.875rem; font-weight: 500; color: var(--ink-2); margin-bottom: 0.375rem; padding: 0; }
+.choice label { display: grid; gap: 0.25rem; padding: 0.75rem 0.875rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.choice label.on { border-color: var(--sea); box-shadow: inset 0 0 0 1px var(--sea); background: var(--sea-tint); }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice label:has(input:focus-visible) { outline: 2px solid var(--sea); outline-offset: 2px; }
+.choice span { font-size: 0.875rem; color: var(--ink-2); line-height: 1.4; }
+@media (max-width: 720px) { .choice { grid-template-columns: 1fr; } }
+.steps { border: 0; padding: 0; margin: 0 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0; }
+.steps legend { font-size: 0.875rem; font-weight: 500; color: var(--ink-2); margin-bottom: 0.375rem; padding: 0; width: 100%; }
+.steps label { min-width: 3.5rem; text-align: center; padding: 0.5rem 0.75rem; border: 1px solid var(--rule); margin-left: -1px; background: var(--surface); cursor: pointer; font-variant-numeric: tabular-nums; font-weight: 500; }
+.steps label:first-of-type { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.steps label:last-of-type { border-radius: 0 var(--radius) var(--radius) 0; }
+.steps label.on { background: var(--sea); border-color: var(--sea); color: #fff; position: relative; }
+.steps input { position: absolute; opacity: 0; pointer-events: none; }
+.steps label:has(input:focus-visible) { outline: 2px solid var(--sea); outline-offset: 2px; position: relative; }
+.suggested { border: 1px solid var(--rule); border-left: 4px solid var(--sea); background: var(--surface); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+.suggested h2 { font-family: var(--sans); font-size: 1rem; font-weight: 600; margin-bottom: 0.25rem; }
+.suggested p { margin: 0 0 0.5rem; color: var(--ink-2); font-size: 0.9375rem; }
+.suggested ul { margin: 0; padding-left: 1.25rem; columns: 2; color: var(--ink-2); font-size: 0.9375rem; }
+@media (max-width: 720px) { .suggested ul { columns: 1; } }
+.choice:has(label.auto) { grid-template-columns: repeat(4, 1fr); }
+.choice label.auto strong::after { content: ' · önerilen'; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 900px) { .choice:has(label.auto) { grid-template-columns: 1fr 1fr; } }
+
+/* Kurum seçimi ve format */
+.unit-picker { display: grid; gap: 0.75rem; }
+.field-hint { display: block; font-size: 0.8125rem; color: var(--ink-2); font-weight: 400; margin-top: 0.25rem; }
+.link.small { font-size: 0.8125rem; margin-top: 0.25rem; justify-self: start; }
+.format-warn { margin: 1rem 0 0; padding: 0.75rem 1rem; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); font-size: 0.9375rem; }
+.format-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9375rem; }
+.format-table th, .format-table td { text-align: left; vertical-align: top; padding: 0.625rem 0.5rem; border-bottom: 1px solid var(--rule); }
+.format-table thead th { font-size: 0.8125rem; font-weight: 500; color: var(--ink-2); border-bottom-color: var(--ink-2); }
+.format-table tbody th { font-weight: 600; width: 22%; }
+.format-table td:last-child { width: 34%; }
+.format-table td:last-child select { width: 100%; margin-bottom: 0.375rem; }
+.fstat { display: block; }
+.fstat.ok { color: var(--ok); }
+.fstat.none { color: var(--ink-2); }
+.src-link { display: inline-block; margin-right: 0.75rem; font-size: 0.8125rem; }
+.upload-btn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.bordered { border: 1px solid var(--rule); padding: 0.3125rem 0.75rem; font-size: 0.875rem; }
+.assets { margin-top: 2rem; }
+.assets h2 { margin-bottom: 0.25rem; }
+.asset-list { list-style: none; padding: 0; margin: 0 0 1rem; border-top: 1px solid var(--rule); }
+.asset-list li { display: grid; grid-template-columns: 10rem 1fr auto; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+.asset-kind { color: var(--ink-2); }
+.asset-name { overflow-wrap: anywhere; }
+.asset-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 720px) {
+  .format-table, .format-table tbody, .format-table tr, .format-table th, .format-table td { display: block; width: auto !important; }
+  .format-table thead { display: none; }
+  .format-table tr { border-bottom: 1px solid var(--rule); padding: 0.5rem 0; }
+  .format-table th, .format-table td { border: 0; padding: 0.25rem 0; }
+  .asset-list li { grid-template-columns: 1fr auto; }
+  .asset-kind { grid-column: 1 / -1; }
+}

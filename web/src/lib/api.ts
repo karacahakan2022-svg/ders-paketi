@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Course, CourseInput, Decision, Job, Me, Source } from './types'
+import type { Asset, Course, CourseInput, Decision, EffectiveFormat, InstitutionItem, Job, Me, MeUpdate, Source, Unit } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -39,7 +39,14 @@ const json = (b: unknown) => JSON.stringify(b)
 
 export const api = {
   me: () => request<Me>('/api/me'),
-  updateMe: (b: { full_name: string; title: string }) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),
+  updateMe: (b: MeUpdate) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),
+  institutions: () => request<InstitutionItem[]>('/api/institutions'),
+  units: (iid: string) => request<Unit[]>(`/api/institutions/${iid}/units`),
+  effectiveFormat: (q: { institution_id?: string | null; faculty_id?: string | null; department_id?: string | null }) =>
+    request<EffectiveFormat>('/api/formats/effective?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()),
+  assets: () => request<Asset[]>('/api/assets'),
+  uploadAsset: (fd: FormData) => request<Asset>('/api/assets', { method: 'POST', body: fd }),
+  deleteAsset: (id: string) => request<void>(`/api/assets/${id}`, { method: 'DELETE' }),
   courses: () => request<Course[]>('/api/courses'),
   course: (id: string) => request<Course>(`/api/courses/${id}`),
   createCourse: (b: CourseInput) => request<Course>('/api/courses', { method: 'POST', body: json(b) }),

@@ -4,6 +4,7 @@ import { createBrowserRouter, Link, Navigate, Outlet, RouterProvider } from 'rea
 import './index.css'
 import { configured, supabase } from './lib/supabase'
 import { SessionProvider, useSession } from './lib/session'
+import { MeProvider, profileGaps, useMe } from './lib/me'
 import { Account } from './pages/Account'
 import { CourseLayout, Upcoming } from './pages/CourseLayout'
 import { Courses } from './pages/Courses'
@@ -20,17 +21,37 @@ function Shell() {
   if (!ready) return null
   if (!session) return <Login />
   if (mustSetPassword) return <SetPassword onDone={passwordSet} />
+  return <MeProvider><Signed email={session.user.email ?? ''} /></MeProvider>
+}
+
+function Signed({ email }: { email: string }) {
+  const { me, error, status } = useMe()
+  if (status === 403) {
+    return (
+      <main className="login"><div className="login-mark" aria-hidden="true"><span className="spine" /></div>
+        <div className="login-card">
+          <h1 className="brand">Ders Paketi</h1>
+          <p className="error" role="alert">{error}</p>
+          <button className="primary" onClick={() => supabase.auth.signOut()}>Başka adresle giriş yap</button>
+        </div>
+      </main>
+    )
+  }
+  const gaps = me ? profileGaps(me) : []
   return (
     <>
       <header className="topbar">
         <Link to="/" className="brand">Ders Paketi</Link>
         <nav>
           <Link to="/">Derslerim</Link>
-          <Link to="/hesap" className="who">{session.user.email}</Link>
+          <Link to="/hesap" className="who">{me?.institution?.name ? `${me.institution.name}` : email}</Link>
           <button className="quiet" onClick={() => supabase.auth.signOut()}>Çıkış</button>
         </nav>
       </header>
-      <Outlet />
+      {!me && !error && <section className="page"><p className="muted">Yükleniyor…</p></section>}
+      {!me && error && <section className="page"><p className="error" role="alert">{error}</p></section>}
+      {me && gaps.length > 0 && <Account onboarding />}
+      {me && gaps.length === 0 && <Outlet />}
     </>
   )
 }
@@ -50,7 +71,7 @@ const router = createBrowserRouter([
           { path: 'kaynaklar', element: <Sources /> },
           { path: 'haftalar', element: <Upcoming title="Haftalar" phase="2">Her haftanın TR-EN sunumu ve anlatım notu burada üretilir, önizlenir ve hazır komutlarla düzeltilir.</Upcoming> },
           { path: 'sinavlar', element: <Upcoming title="Sınavlar" phase="3">Vize ve final soruları, A/B kitapçık, cevap anahtarı ve kör çözüm testi burada hazırlanır.</Upcoming> },
-          { path: 'syllabus', element: <Upcoming title="Syllabus" phase="4">Syllabus kurumun formunda, ders profilinden ve akademik takvimden üretilir.</Upcoming> },
+          { path: 'syllabus', element: <Upcoming title="Syllabus" phase="4">Syllabus, seçtiğiniz biçimde (üniversitenizin formu ya da genel Bologna biçimi) ders profilinden ve akademik takvimden üretilir.</Upcoming> },
           { path: 'gunluk', element: <Decisions /> },
         ],
       },

@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Assessment, AssessmentKind, Profile } from '../lib/types'
 import { useCourse } from './CourseLayout'
+import { FormatSection } from '../components/FormatSection'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -10,12 +11,51 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 ]
 
 const SECTIONS = [
-  ['kunye', 'Künye'], ['dil', 'Dil ve takvim'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
+  ['kunye', 'Künye'], ['format', 'Kurum ve format'], ['dil', 'Takvim ve sınav dili'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
-  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['uslup', 'Üslup'],
+  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['uslup', 'Üslup'],
 ] as const
 
 type Head = { code: string; name_tr: string; name_en: string; term: string }
+
+const SETTINGS = [
+  {
+    key: 'narration' as const, legend: 'Anlatım', def: 'oto',
+    options: [
+      { v: 'sade', label: 'Sade', text: 'Kısa cümleler, günlük terimlerle açıklama. Konuyu ilk kez gören öğrenci için.' },
+      { v: 'standart', label: 'Standart', text: 'Ders kitabı dili; terimler ilk geçtiği yerde açılır.' },
+      { v: 'akademik', label: 'Akademik', text: 'Alan terminolojisi ve kaynak atıflarıyla akademik düzyazı.' },
+    ],
+  },
+  {
+    key: 'treatment' as const, legend: 'Konu işleme', def: 'oto',
+    options: [
+      { v: 'ozet', label: 'Özet', text: 'Her konunun ana kuralı ve sonucu.' },
+      { v: 'dengeli', label: 'Dengeli', text: 'Kural, nedeni ve bir örnek.' },
+      { v: 'derin', label: 'Derin', text: 'Mekanizma, istisnalar, vaka ve tartışma.' },
+    ],
+  },
+  {
+    key: 'density' as const, legend: 'Bilgi içeriği', def: 'oto',
+    options: [
+      { v: 'az', label: 'Az', text: 'Sayfa başına bir fikir, az rakam.' },
+      { v: 'orta', label: 'Orta', text: 'Sayfa başına iki konu, kaynaklı rakamlar.' },
+      { v: 'cok', label: 'Çok', text: 'Daha çok veri, tablo ve mevzuat ayrıntısı.' },
+    ],
+  },
+]
+
+const LANGS = [
+  { v: 'TR' as const, label: 'Türkçe', text: 'Sunum, anlatım notu ve özet yalnız Türkçe.' },
+  { v: 'EN' as const, label: 'İngilizce', text: 'Sunum, anlatım notu ve özet yalnız İngilizce.' },
+  { v: 'TR-EN' as const, label: 'TR-EN iki dilli', text: 'Her slaytın Türkçesi ve İngilizcesi art arda; iki ayrı anlatım notu.' },
+]
+const SLIDES = ['oto', 6, 10, 12, 20, 24] as const
+
+const LABEL: Record<string, string> = {
+  sade: 'Sade', standart: 'Standart', akademik: 'Akademik', ozet: 'Özet', dengeli: 'Dengeli', derin: 'Derin',
+  az: 'Az', orta: 'Orta', cok: 'Çok', TR: 'Türkçe', EN: 'İngilizce', 'TR-EN': 'TR-EN iki dilli',
+}
 
 export function ProfileForm() {
   const { course, setCourse } = useCourse()
@@ -41,6 +81,7 @@ export function ProfileForm() {
   }, [dirty])
 
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((o) => ({ ...o, [k]: v }))
+  const setMany = (patch: Partial<Profile>) => setP((o) => ({ ...o, ...patch }))
   const total = useMemo(() => p.assessments.reduce((s, a) => s + (Number(a.weight) || 0), 0), [p.assessments])
 
   async function save() {
@@ -52,7 +93,7 @@ export function ProfileForm() {
       setHead({ code: c.code, name_tr: c.name_tr, name_en: c.name_en, term: c.term })
       setP(c.profile)
       setSaved(JSON.stringify({ head: { code: c.code, name_tr: c.name_tr, name_en: c.name_en, term: c.term }, p: c.profile }))
-      setMsg({ kind: 'ok', text: c.missing.length ? `Kaydedildi. ${c.missing.length} alan hâlâ eksik.` : 'Kaydedildi. Profil üretime hazır.' })
+      setMsg({ kind: 'ok', text: c.missing.length ? `Kaydedildi. ${c.missing.length} gerekli alan eksik.` : 'Kaydedildi. Ders üretime hazır.' })
     } catch (e) {
       setMsg({ kind: 'error', text: (e as Error).message })
     }
@@ -68,8 +109,15 @@ export function ProfileForm() {
       <div className="form">
         {course.missing.length > 0 && (
           <div className="missing" role="note">
-            <h2>Üretimden önce doldurulacaklar</h2>
+            <h2>Üretim için gerekli</h2>
             <ul>{course.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          </div>
+        )}
+        {course.missing.length === 0 && (course.suggested?.length ?? 0) > 0 && (
+          <div className="suggested" role="note">
+            <h2>Doldurursanız sonuç dersinize daha yakın olur</h2>
+            <p>Boş bıraktıklarınızı kaynaklarınızdan ve ders bilgi paketinden biz öneririz; üretimden önce görüp onaylarsınız.</p>
+            <ul>{course.suggested!.map((m) => <li key={m}>{m}</li>)}</ul>
           </div>
         )}
 
@@ -105,13 +153,12 @@ export function ProfileForm() {
           <Field label="Bilgi paketi bağlantısı"><input type="url" value={p.catalog_url} onChange={(e) => set('catalog_url', e.target.value)} placeholder="https://" /></Field>
         </Section>
 
-        <Section id="dil" title="Dil ve takvim" hint="TR-EN düzende sunum çift sayfalıdır: tek sayfalar Türkçe, çift sayfalar İngilizce.">
+        <Section id="format" title="Kurum ve format" hint="Belgeler seçtiğiniz birimin formatıyla hazırlanır: önce bölümün, yoksa fakültenin, yoksa üniversitenin formatı, hiçbiri yoksa standart YÖK/AKTS formatı. Kendi şablonunuzu yüklerseniz o kullanılır.">
+          <FormatSection p={p} set={set} setMany={setMany} />
+        </Section>
+
+        <Section id="dil" title="Takvim ve sınav dili" hint="Ders materyalinin dili Üretim ayarları bölümünde seçilir.">
           <div className="row">
-            <Field label="Ders materyalinin dili" className="w-term">
-              <select value={p.language_layout} onChange={(e) => set('language_layout', e.target.value as Profile['language_layout'])}>
-                <option value="TR-EN">TR-EN</option><option value="TR">Yalnız Türkçe</option><option value="EN">Yalnız İngilizce</option>
-              </select>
-            </Field>
             <Field label="Sınav dili" className="w-term">
               <select value={p.exam_language} onChange={(e) => set('exam_language', e.target.value as Profile['exam_language'])}>
                 <option value="en">İngilizce</option><option value="tr">Türkçe</option>
@@ -185,7 +232,7 @@ export function ProfileForm() {
         </Section>
 
         <Section id="ogrenci" title="Öğrenci profili" hint="Sınıf, bölüm, yaklaşık sayı, ön bilgi ve İngilizce düzeyi. Metnin düzeyi buna göre ayarlanır. Öğrenci adı yazmayın.">
-          <textarea rows={3} aria-label="Öğrenci profili" value={p.student_profile} onChange={(e) => set('student_profile', e.target.value)} placeholder="4. sınıf Deniz İşletmeciliği öğrencileri, yaklaşık 40 kişi; finans dersi almamışlar; İngilizce B2." />
+          <textarea rows={3} aria-label="Öğrenci profili" value={p.student_profile} onChange={(e) => set('student_profile', e.target.value)} placeholder="3. sınıf İşletme öğrencileri, yaklaşık 60 kişi; istatistik dersini almışlar; İngilizce B1." />
         </Section>
 
         <Section id="sozluk" title="Terim sözlüğü" hint="Sektörün kendi Türkçesi. Uygulama terimi her destede ilk geçtiği yerde bu karşılıkla açar. En az beş terim.">
@@ -207,8 +254,56 @@ export function ProfileForm() {
           <Field label="Diğer kaynaklar"><textarea rows={4} value={p.references} onChange={(e) => set('references', e.target.value)} /></Field>
         </Section>
 
+        <Section id="anlatim" title="Üretim ayarları" hint="Sunum ve anlatım notu bu ayarlarla yazılır. Hiçbirine dokunmadan üretime geçebilirsiniz; Otomatik bırakılan ayarı ders profiline göre biz seçeriz. Her haftayı üretmeden önce o haftaya özel de değiştirebilirsiniz.">
+          {SETTINGS.map((g) => (
+            <fieldset className="choice" key={g.key}>
+              <legend>{g.legend}</legend>
+              <label className={((p[g.key] as string | undefined) ?? 'oto') === 'oto' ? 'on auto' : 'auto'}>
+                <input type="radio" name={g.key} checked={((p[g.key] as string | undefined) ?? 'oto') === 'oto'} onChange={() => set(g.key, 'oto' as never)} />
+                <strong>Otomatik</strong>
+                <span>Ders profiline göre biz seçeriz{course.settings ? `: şu an ${LABEL[course.settings[g.key]] ?? course.settings[g.key]}` : ''}.</span>
+              </label>
+              {g.options.map((o) => {
+                const cur = (p[g.key] as string | undefined) ?? g.def
+                return (
+                  <label key={o.v} className={cur === o.v ? 'on' : ''}>
+                    <input type="radio" name={g.key} checked={cur === o.v} onChange={() => set(g.key, o.v as never)} />
+                    <strong>{o.label}</strong>
+                    <span>{o.text}</span>
+                  </label>
+                )
+              })}
+            </fieldset>
+          ))}
+          <fieldset className="choice">
+            <legend>Dil</legend>
+            <label className={p.language_layout === 'oto' ? 'on auto' : 'auto'}>
+              <input type="radio" name="language_layout" checked={p.language_layout === 'oto'} onChange={() => set('language_layout', 'oto')} />
+              <strong>Otomatik</strong>
+              <span>Dersin İngilizce adı varsa iki dilli, yoksa Türkçe{course.settings ? `: şu an ${LABEL[course.settings.language_layout]}` : ''}.</span>
+            </label>
+            {LANGS.map((o) => (
+              <label key={o.v} className={p.language_layout === o.v ? 'on' : ''}>
+                <input type="radio" name="language_layout" checked={p.language_layout === o.v} onChange={() => set('language_layout', o.v)} />
+                <strong>{o.label}</strong>
+                <span>{o.text}</span>
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className="steps">
+            <legend>Haftalık slayt sayısı</legend>
+            {SLIDES.map((n) => (
+              <label key={n} className={(p.slides_per_week ?? 'oto') === n ? 'on' : ''}>
+                <input type="radio" name="slides_per_week" checked={(p.slides_per_week ?? 'oto') === n} onChange={() => set('slides_per_week', n)} />
+                {n === 'oto' ? `Otomatik${course.settings ? ` (${course.settings.slides_per_week})` : ''}` : n}
+              </label>
+            ))}
+          </fieldset>
+          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
+        </Section>
+
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">
-          <Field label="Kapsam etiketi sözlüğü"><input value={p.scope_label} onChange={(e) => set('scope_label', e.target.value)} placeholder="Bayrak · Boy · Yer" /></Field>
+          <Field label="Kapsam etiketi sözlüğü"><input value={p.scope_label} onChange={(e) => set('scope_label', e.target.value)} placeholder="Ulusal · AB · Uluslararası" /></Field>
           <Field label="Üslup tercihleri ve kaçınılacak kalıplar"><textarea rows={3} value={p.style_notes} onChange={(e) => set('style_notes', e.target.value)} /></Field>
         </Section>
       </div>

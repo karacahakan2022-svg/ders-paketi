@@ -12,11 +12,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db
+from . import db, formats, seed
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
-from .profile import CourseProfile, WeekPlan, missing_fields
+from .profile import CourseProfile, WeekPlan, missing_fields, resolve_settings, suggested_fields
 from .storage import storage
 
 logging.basicConfig(level=logging.INFO)
@@ -27,6 +27,7 @@ async def lifespan(_app: FastAPI):
     applied = db.migrate()
     if applied:
         log.info("uygulanan göçler: %s", applied)
+    seed.seed()
     storage().ensure_bucket()
     yield
     db.close()
@@ -54,20 +55,186 @@ def health() -> dict:
 class MeUpdate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     title: str = Field(default="", max_length=60)
+    institution_id: str | None = None
+    new_institution_name: str = Field(default="", max_length=160)   # listede yoksa
+    faculty_id: str | None = None
+    department_id: str | None = None
+    faculty: str = Field(default="", max_length=160)                # listede yoksa serbest metin
+    department: str = Field(default="", max_length=160)
+
+
+def _uuid_or_none(v: str | None) -> str | None:
+    if not v:
+        return None
+    try:
+        return str(uuid.UUID(v))
+    except ValueError:
+        raise HTTPException(422, "Geçersiz kimlik.")
+
+
+def _me(uid: str) -> dict:
+    row = db.fetchone(
+        """
+        select u.id::text, u.email, u.full_name, u.title, u.is_admin, u.faculty, u.department,
+               u.faculty_id::text, u.department_id::text,
+               i.id::text as inst_id, i.name as inst_name, i.short_name as inst_short, i.email_domains,
+               f.name as faculty_name, d.name as department_name
+        from public.app_users u
+        left join public.institutions i on i.id = u.institution_id
+        left join public.units f on f.id = u.faculty_id
+        left join public.units d on d.id = u.department_id
+        where u.id=%s
+        """,
+        (uid,),
+    )
+    if not row:
+        return {}
+    domain_known = bool(row["inst_id"]) and any(row["email"].lower().endswith("." + d) or row["email"].lower().endswith("@" + d) for d in row["email_domains"] or [])
+    return {
+        "id": row["id"], "email": row["email"], "full_name": row["full_name"], "title": row["title"],
+        "is_admin": row["is_admin"],
+        "institution": {"id": row["inst_id"], "name": row["inst_name"], "short_name": row["inst_short"], "from_email": domain_known} if row["inst_id"] else None,
+        "faculty_id": row["faculty_id"], "department_id": row["department_id"],
+        # Seçilen birimin adı; listede yoksa hocanın yazdığı
+        "faculty": row["faculty_name"] or row["faculty"],
+        "department": row["department_name"] or row["department"],
+    }
+
+
+def _check_units(inst_id: str | None, faculty_id: str | None, department_id: str | None) -> None:
+    if faculty_id:
+        if not db.fetchone("select 1 from public.units where id=%s and institution_id=%s and parent_id is null", (faculty_id, inst_id)):
+            raise HTTPException(422, "Fakülte bu üniversitede bulunamadı.")
+    if department_id:
+        if not db.fetchone("select 1 from public.units where id=%s and parent_id=%s", (department_id, faculty_id)):
+            raise HTTPException(422, "Bölüm bu fakültede bulunamadı.")
 
 
 @app.get("/api/me")
 def me(user: User = Depends(current_user)) -> dict:
-    row = db.fetchone("select id::text, email, full_name, title, is_admin from public.app_users where id=%s", (user.id,))
-    return row or {}
+    return _me(user.id)
 
 
 @app.put("/api/me")
 def update_me(body: MeUpdate, user: User = Depends(current_user)) -> dict:
+    inst_id = _uuid_or_none(body.institution_id)
+    if not inst_id and body.new_institution_name.strip():
+        # Listede olmayan kurum: hocanın e-posta alan adıyla eklenir; yönetici sonra düzeltir.
+        from .auth import institution_domain
+        dom = institution_domain(user.email)
+        r = db.execute(
+            "insert into public.institutions(name, email_domains, created_by) values (%s, %s, %s) returning id::text",
+            (body.new_institution_name.strip(), [dom] if dom else [], user.id),
+        )
+        inst_id = r["id"] if r else None
+    if inst_id and not db.fetchone("select 1 from public.institutions where id=%s", (inst_id,)):
+        raise HTTPException(422, "Üniversite bulunamadı.")
+    fac_id = _uuid_or_none(body.faculty_id)
+    dep_id = _uuid_or_none(body.department_id) if fac_id else None
+    _check_units(inst_id, fac_id, dep_id)
+    db.execute(
+        """update public.app_users set full_name=%s, title=%s, institution_id=%s, faculty_id=%s, department_id=%s,
+                  faculty=%s, department=%s where id=%s""",
+        (body.full_name.strip(), body.title.strip(), inst_id, fac_id, dep_id,
+         "" if fac_id else body.faculty.strip(), "" if dep_id else body.department.strip(), user.id),
+    )
+    return _me(user.id)
+
+
+# --- Kurumlar ve formatlar ---------------------------------------------------
+
+@app.get("/api/institutions")
+def list_institutions(user: User = Depends(current_user)) -> list[dict]:
+    return db.fetchall(
+        """
+        select i.id::text, i.name, i.short_name, i.city, i.kind, i.urap_rank,
+               exists(select 1 from public.format_profiles p where p.institution_id=i.id and p.status <> 'bulunamadi')
+               or exists(select 1 from public.format_sources s where s.institution_id=i.id and s.status <> 'bulunamadi') as has_format
+        from public.institutions i
+        order by i.name collate "C"
+        """
+    )
+
+
+@app.get("/api/institutions/{institution_id}/units")
+def list_units(institution_id: str, user: User = Depends(current_user)) -> list[dict]:
+    iid = _uuid_or_none(institution_id)
+    rows = db.fetchall(
+        "select id::text, parent_id::text, name from public.units where institution_id=%s order by name",
+        (iid,),
+    )
+    facs = {r["id"]: {"id": r["id"], "name": r["name"], "departments": []} for r in rows if r["parent_id"] is None}
+    for r in rows:
+        if r["parent_id"] in facs:
+            facs[r["parent_id"]]["departments"].append({"id": r["id"], "name": r["name"]})
+    return sorted(facs.values(), key=lambda f: f["name"])
+
+
+@app.get("/api/formats/effective")
+def effective_format(institution_id: str | None = None, faculty_id: str | None = None, department_id: str | None = None,
+                     user: User = Depends(current_user)) -> dict:
+    return formats.effective(_uuid_or_none(institution_id), _uuid_or_none(faculty_id), _uuid_or_none(department_id))
+
+
+# --- Hocanın logo ve şablonları ----------------------------------------------
+
+ASSET_TYPES = {
+    "logo": ({"image/png", "image/jpeg", "image/svg+xml"}, 2),
+    "sunum": ({"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+               "application/vnd.openxmlformats-officedocument.presentationml.template"}, 30),
+    "syllabus": ({"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, 10),
+    "bilgi_paketi": ({"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, 10),
+    "sinav": ({"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, 10),
+    "anlatim_notu": ({"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}, 10),
+}
+_EXT_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml",
+             ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+             ".potx": "application/vnd.openxmlformats-officedocument.presentationml.template",
+             ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+
+
+@app.get("/api/assets")
+def list_assets(user: User = Depends(current_user)) -> list[dict]:
+    return db.fetchall(
+        "select id::text, kind, filename, mime, size_bytes, created_at from public.user_assets where owner_id=%s order by created_at desc",
+        (user.id,),
+    )
+
+
+@app.post("/api/assets", status_code=201)
+async def upload_asset(kind: str = Form(...), file: UploadFile = File(...), user: User = Depends(current_user)) -> dict:
+    if kind not in ASSET_TYPES:
+        raise HTTPException(422, "Dosya türü bilinmiyor.")
+    allowed, max_mb = ASSET_TYPES[kind]
+    filename = (file.filename or "dosya").replace("/", "_").replace("\\", "_")[:180]
+    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    mime = _EXT_MIME.get(ext)
+    if mime not in allowed:
+        need = "PNG, JPG ya da SVG" if kind == "logo" else ("PowerPoint (.pptx, .potx)" if kind == "sunum" else "Word (.docx)")
+        raise HTTPException(422, f"Bu alan için {need} dosyası yükleyin.")
+    data = await file.read()
+    if len(data) > max_mb * 1024 * 1024:
+        raise HTTPException(413, f"Dosya {max_mb} MB'tan büyük olamaz.")
+    aid = str(uuid.uuid4())
+    path = f"{user.id}/sablonlar/{aid}/{filename}"
+    storage().put(path, data, mime)
     return db.execute(
-        "update public.app_users set full_name=%s, title=%s where id=%s returning id::text, email, full_name, title, is_admin",
-        (body.full_name.strip(), body.title.strip(), user.id),
+        """insert into public.user_assets(id, owner_id, kind, filename, mime, size_bytes, storage_path)
+           values (%s,%s,%s,%s,%s,%s,%s) returning id::text, kind, filename, mime, size_bytes, created_at""",
+        (aid, user.id, kind, filename, mime, len(data), path),
     ) or {}
+
+
+@app.delete("/api/assets/{asset_id}", status_code=204)
+def delete_asset(asset_id: str, user: User = Depends(current_user)) -> None:
+    row = db.fetchone("select storage_path from public.user_assets where id=%s and owner_id=%s", (_uuid_or_none(asset_id), user.id))
+    if not row:
+        raise HTTPException(404, "Dosya bulunamadı.")
+    db.execute("delete from public.user_assets where id=%s", (asset_id,))
+    try:
+        storage().delete([row["storage_path"]])
+    except Exception:
+        log.exception("şablon dosyası silinemedi")
 
 
 # --- Dersler -------------------------------------------------------------------
@@ -84,6 +251,8 @@ def _course_out(row: dict) -> dict:
     prof = CourseProfile.model_validate(row["profile"] or {})
     row["profile"] = prof.model_dump()
     row["missing"] = missing_fields(row["code"], row["name_tr"], row["name_en"], prof)
+    row["suggested"] = suggested_fields(row["code"], row["name_tr"], row["name_en"], prof)
+    row["settings"] = resolve_settings(prof, row["name_en"])
     return row
 
 
@@ -126,10 +295,17 @@ def create_course(body: CourseIn, user: User = Depends(current_user)) -> dict:
     prof = body.profile
     if not prof.weeks:
         prof.weeks = [WeekPlan(week=i) for i in range(1, 15)]
-    if not prof.instructor:
-        u = db.fetchone("select full_name, title from public.app_users where id=%s", (user.id,))
-        if u and u["full_name"]:
+    u = _me(user.id)
+    if u:
+        if not prof.instructor and u["full_name"]:
             prof.instructor = " ".join(x for x in [u.get("title") or "", u["full_name"]] if x).strip()
+        prof.faculty_tr = prof.faculty_tr or u["faculty"]
+        prof.dept_tr = prof.dept_tr or u["department"]
+        if not prof.institution_id and u["institution"]:
+            prof.institution_id = u["institution"]["id"]
+            prof.faculty_id = prof.faculty_id or u["faculty_id"]
+            prof.department_id = prof.department_id or u["department_id"]
+    _check_course_format(prof, user)
     row = db.execute(
         """
         insert into public.courses(owner_id, code, name_tr, name_en, term, profile)
@@ -151,6 +327,7 @@ def get_course(course_id: str, user: User = Depends(current_user)) -> dict:
 @app.put("/api/courses/{course_id}")
 def update_course(course_id: str, body: CourseIn, user: User = Depends(current_user)) -> dict:
     old = _own_course(course_id, user)
+    _check_course_format(body.profile, user)
     row = db.execute(
         """
         update public.courses set code=%s, name_tr=%s, name_en=%s, term=%s, profile=%s, updated_at=now()
@@ -167,11 +344,35 @@ def update_course(course_id: str, body: CourseIn, user: User = Depends(current_u
     return _course_out(row)
 
 
+def _check_course_format(p: CourseProfile, user: User) -> None:
+    p.institution_id = _uuid_or_none(p.institution_id)
+    p.faculty_id = _uuid_or_none(p.faculty_id) if p.institution_id else None
+    p.department_id = _uuid_or_none(p.department_id) if p.faculty_id else None
+    if p.institution_id and not db.fetchone("select 1 from public.institutions where id=%s", (p.institution_id,)):
+        raise HTTPException(422, "Üniversite bulunamadı.")
+    _check_units(p.institution_id, p.faculty_id, p.department_id)
+    assets = {r["id"]: r["kind"] for r in db.fetchall("select id::text, kind from public.user_assets where owner_id=%s", (user.id,))}
+    for doc, choice in list(p.formats.items()):
+        if doc not in formats.DOC_TYPES:
+            p.formats.pop(doc)
+        elif choice.startswith("asset:"):
+            aid = choice[6:]
+            if assets.get(aid) != doc:
+                raise HTTPException(422, "Seçilen şablon bulunamadı ya da bu belge türüne ait değil.")
+        elif choice not in ("oto", "standart"):
+            raise HTTPException(422, "Format seçimi geçersiz.")
+    if p.logo_asset_id and assets.get(p.logo_asset_id) != "logo":
+        raise HTTPException(422, "Seçilen logo bulunamadı.")
+
+
 _FIELD_TR = {
     "code": "ders kodu", "name_tr": "Türkçe ad", "name_en": "İngilizce ad", "term": "dönem",
     "learning_outcomes": "öğrenme çıktıları", "weeks": "haftalık plan", "assessments": "değerlendirme",
     "glossary": "terim sözlüğü", "student_profile": "öğrenci profili", "instructor": "öğretim elemanı",
-    "credits": "kredi", "ects": "AKTS", "language_layout": "dil düzeni", "term_start": "dönem başlangıcı",
+    "credits": "kredi", "ects": "AKTS", "language_layout": "dil", "term_start": "dönem başlangıcı",
+    "institution_id": "üniversite", "faculty_id": "fakülte", "department_id": "bölüm", "formats": "belge formatları",
+    "logo_asset_id": "logo", "narration": "anlatım", "treatment": "konu işleme", "density": "bilgi içeriği",
+    "slides_per_week": "slayt sayısı",
 }
 
 

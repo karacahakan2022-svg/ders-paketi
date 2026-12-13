@@ -38,7 +38,7 @@ export function Courses() {
                   </span>
                 </span>
                 <span className={c.missing.length ? 'status warn' : 'status done'}>
-                  {c.missing.length ? `${c.missing.length} eksik alan` : 'Profil tamam'}
+                  {c.missing.length ? `${c.missing.length} gerekli alan eksik` : 'Üretime hazır'}
                 </span>
               </Link>
             </li>
@@ -75,8 +75,8 @@ function NewCourse({ onCancel }: { onCancel?: () => void }) {
       <h2>{onCancel ? 'Yeni ders' : 'İlk dersinizi açın'}</h2>
       <p className="muted">Kod ve adla başlayın; ayrıntıları ders profilinde doldurursunuz.</p>
       <div className="row">
-        <label className="w-code">Ders kodu<input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="DİY406" /></label>
-        <label className="grow">Dersin adı<input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Marina İşletmeciliği" /></label>
+        <label className="w-code">Ders kodu<input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="ISL301" /></label>
+        <label className="grow">Dersin adı<input required value={name} onChange={(e) => setName(e.target.value)} placeholder="İşletme Finansmanı" /></label>
         <label className="w-term">Dönem<input value={term} onChange={(e) => setTerm(e.target.value)} /></label>
       </div>
       {error && <p className="error" role="alert">{error}</p>}

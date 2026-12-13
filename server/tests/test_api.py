@@ -29,6 +29,70 @@ def test_me_and_admin(client):
     assert r.json()["full_name"] == "Hakan Karaca"
 
 
+def test_universities(client):
+    from app.auth import institution_domain
+    assert institution_domain("a@ornek.edu.tr") == "ornek.edu.tr"
+    assert institution_domain("a@iibf.ornek.edu.tr") == "ornek.edu.tr"
+    assert institution_domain("a@ogr.ornek.edu.tr") is None
+    assert institution_domain("a@gmail.com") is None
+    # öğrenci ve kurum dışı adres giremez
+    for tok in ("tok-ogr", "tok-gmail", "tok-ogrku"):
+        assert client.get("/api/me", headers=h(tok)).status_code == 403
+    # kayıtlı alan adı kurumu kendiliğinden bulur; edu.tr dışı kurum adresi de (Sabancı) kabul edilir
+    assert client.get("/api/me", headers=h("tok-ku")).json()["institution"]["name"] == "Koç Üniversitesi"
+    assert client.get("/api/me", headers=h("tok-su")).json()["institution"]["name"] == "Sabancı Üniversitesi"
+    # listede olmayan alan adı: kurum boş, hoca listeden seçer
+    assert client.get("/api/me", headers=h("tok-b")).json()["institution"] is None
+    insts = client.get("/api/institutions", headers=h("tok-b")).json()
+    assert len(insts) >= 228
+    pr = next(i for i in insts if i["name"] == "Piri Reis Üniversitesi")
+    assert pr["has_format"] is True
+    units = client.get(f"/api/institutions/{pr['id']}/units", headers=h("tok-b")).json()
+    iibf = next(f for f in units if f["name"] == "İktisadi ve İdari Bilimler Fakültesi")
+    dep = next(d for d in iibf["departments"] if d["name"] == "Lojistik Yönetimi")
+    body = {"full_name": "Hoca B", "title": "Dr. Öğr. Üyesi", "institution_id": pr["id"], "faculty_id": iibf["id"], "department_id": dep["id"]}
+    r = client.put("/api/me", headers=h("tok-b"), json=body).json()
+    assert r["institution"]["name"] == "Piri Reis Üniversitesi" and r["faculty"] == iibf["name"] and r["department"] == "Lojistik Yönetimi"
+    # başka kurumun fakültesi seçilemez
+    koc = next(i for i in insts if i["name"] == "Koç Üniversitesi")
+    assert client.put("/api/me", headers=h("tok-b"), json={**body, "institution_id": koc["id"]}).status_code == 422
+    # listede olmayan kurum ve serbest fakülte adı
+    r = client.put("/api/me", headers=h("tok-c"), json={"full_name": "Hoca C", "new_institution_name": "Başka Üniversitesi",
+                                                         "faculty": "Mühendislik Fakültesi", "department": "Gemi İnşaatı"}).json()
+    assert r["institution"]["name"] == "Başka Üniversitesi" and r["faculty"] == "Mühendislik Fakültesi"
+    # etkin format: Piri Reis İİBF'de syllabus kurum formu, sunum varsayılan; Koç'ta kaynak bulundu ama ayar yok
+    f = client.get(f"/api/formats/effective?institution_id={pr['id']}&faculty_id={iibf['id']}", headers=h("tok-b")).json()
+    assert f["syllabus"]["status"] == "dogrulandi" and f["syllabus"]["settings"]["form_code"] == "FR.İBF.ING.02"
+    assert f["syllabus"]["settings"]["page"] == "A4"            # varsayılandan gelir
+    assert f["sunum"]["status"] == "yok" and f["sunum"]["settings"]["aspect"] == "16:9"
+    f = client.get(f"/api/formats/effective?institution_id={koc['id']}", headers=h("tok-b")).json()
+    assert f["syllabus"]["status"] == "kaynak_var" and f["syllabus"]["sources"][0]["url"].startswith("https://")
+    hac = next(i for i in insts if i["name"] == "Hacettepe Üniversitesi")
+    f = client.get(f"/api/formats/effective?institution_id={hac['id']}", headers=h("tok-b")).json()
+    assert f["sunum"]["settings"]["aspect"] == "4:3" and f["sunum"]["has_institution_format"]
+    # ders açılınca üniversite, fakülte ve bölüm hocanın hesabından gelir
+    c = client.post("/api/courses", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik"}).json()
+    assert c["profile"]["institution_id"] == pr["id"] and c["profile"]["department_id"] == dep["id"]
+    assert c["profile"]["dept_tr"] == "Lojistik Yönetimi" and c["profile"]["instructor"] == "Dr. Öğr. Üyesi Hoca B"
+    # şablon yükleme ve derse bağlama
+    r = client.post("/api/assets", headers=h("tok-b"), data={"kind": "sunum"},
+                    files={"file": ("bolum.pptx", b"PK\x03\x04x", "application/octet-stream")})
+    assert r.status_code == 201, r.text
+    aid = r.json()["id"]
+    assert client.post("/api/assets", headers=h("tok-b"), data={"kind": "logo"},
+                       files={"file": ("logo.pdf", b"%PDF", "application/pdf")}).status_code == 422
+    prof = c["profile"]
+    prof["formats"] = {"sunum": f"asset:{aid}", "syllabus": "standart"}
+    r = client.put(f"/api/courses/{c['id']}", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik", "profile": prof})
+    assert r.status_code == 200 and r.json()["profile"]["formats"]["sunum"] == f"asset:{aid}"
+    prof["formats"] = {"sinav": f"asset:{aid}"}             # sunum şablonu sınava bağlanamaz
+    assert client.put(f"/api/courses/{c['id']}", headers=h("tok-b"), json={"code": "LOJ400", "name_tr": "Lojistik", "profile": prof}).status_code == 422
+    assert client.get("/api/assets", headers=h("tok-c")).json() == []        # başkası göremez
+    assert client.delete(f"/api/assets/{aid}", headers=h("tok-c")).status_code == 404
+    assert client.delete(f"/api/assets/{aid}", headers=h("tok-b")).status_code == 204
+    assert client.delete(f"/api/courses/{c['id']}", headers=h("tok-b")).status_code in (200, 204)
+
+
 def test_course_crud_and_missing(client):
     r = client.post("/api/courses", headers=h(), json={"code": "diy406", "name_tr": "Deneme Dersi", "term": "2027 Bahar"})
     assert r.status_code == 201, r.text
@@ -36,7 +100,8 @@ def test_course_crud_and_missing(client):
     assert c["code"] == "DIY406"
     assert len(c["profile"]["weeks"]) == 14
     assert c["profile"]["instructor"] == "Dr. Hakan Karaca"
-    assert "AKTS" in c["missing"]
+    assert c["missing"] == [] and "AKTS" in c["suggested"]
+    assert c["settings"]["slides_per_week"] == 10 and c["settings"]["language_layout"] == "TR"
     # başka hoca göremez
     assert client.get(f"/api/courses/{c['id']}", headers=h("tok-b")).status_code == 404
     assert client.get("/api/courses", headers=h("tok-b")).json() == []
@@ -47,11 +112,12 @@ def test_course_crud_and_missing(client):
     prof["assessments"] = [{"kind": "vize", "weight": 40, "date": "2027-04-06"}, {"kind": "final", "weight": 60}]
     prof["glossary"] = [{"tr": f"terim{i}", "en": f"term{i}"} for i in range(5)]
     r = client.put(f"/api/courses/{c['id']}", headers=h(), json={"code": "DIY406", "name_tr": "Deneme Dersi", "name_en": "Test Course", "term": "2027 Bahar", "profile": prof})
-    assert r.status_code == 200, r.text
+    assert r.json()["missing"] == [] and r.json()["suggested"] == []
+    assert r.json()["settings"]["language_layout"] == "TR-EN"
     assert r.json()["missing"] == []
     prof["assessments"][1]["weight"] = 50
     r = client.put(f"/api/courses/{c['id']}", headers=h(), json={"code": "DIY406", "name_tr": "Deneme Dersi", "name_en": "Test Course", "profile": prof})
-    assert any("yüzde 100" in m for m in r.json()["missing"])
+    assert any("yüzde 100" in m for m in r.json()["suggested"])
     d = client.get(f"/api/courses/{c['id']}/decisions", headers=h()).json()
     assert d[0]["instruction"] == "Ders profili güncellendi"
 
@@ -98,3 +164,12 @@ def test_delete_course(client):
     c = client.post("/api/courses", headers=h(), json={"code": "SIL100", "name_tr": "Silinecek"}).json()
     assert client.delete(f"/api/courses/{c['id']}", headers=h()).status_code == 204
     assert client.get(f"/api/courses/{c['id']}", headers=h()).status_code == 404
+
+
+def test_auto_settings():
+    from app.profile import CourseProfile, resolve_settings
+    p = CourseProfile()
+    assert resolve_settings(p) == {"language_layout": "TR", "narration": "standart", "treatment": "dengeli", "density": "orta", "slides_per_week": 10}
+    p = CourseProfile(level="Yüksek lisans", hours_theory=3, narration="sade", slides_per_week=24)
+    s = resolve_settings(p, "Corporate Finance")
+    assert s["language_layout"] == "TR-EN" and s["narration"] == "sade" and s["treatment"] == "derin" and s["slides_per_week"] == 24

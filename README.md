@@ -32,9 +32,11 @@ Anahtarlar koda ve sohbete yazılmaz; yalnız ilgili panelin ortam değişkenler
 
 ## Supabase giriş ayarları
 
-- Authentication › Sign In / Providers › Email: açık; **Allow new users to sign up: kapalı** (hesaplar davetle açılır).
+- Authentication › Sign In / Providers › Email: açık; **Allow new users to sign up: açık**; **Confirm email: açık**. Öğretim elemanları üniversite e-postasıyla (…edu.tr) hesabı kendileri açar; API öğrenci alt alan adlarını (ogr., ogrenci. …) ve üniversite dışı adresleri reddeder.
 - Authentication › URL Configuration › Site URL: Netlify adresi; Redirect URLs'e aynı adres.
-- Kullanıcı eklemek: Authentication › Users › Invite user. Davet bağlantısı uygulamada parola belirleme ekranını açar.
+- Authentication › Emails › SMTP Settings: Supabase'in yerleşik e-postası saatte birkaç iletiyle sınırlıdır; açık kayıt için kendi SMTP sağlayıcınızı (ör. Resend, Brevo) girin.
+- Kurum, e-posta alan adından bulunur (hoca@iibf.ornek.edu.tr → ornek.edu.tr). Üniversitenin adını o alan adından gelen ilk öğretim elemanı yazar; yönetici (`ADMIN_EMAILS`) her zaman düzeltebilir.
+- `ALLOWED_EMAIL_DOMAINS` (Render, isteğe bağlı): hesap açabilecek alan adı sonekleri, varsayılan `edu.tr`.
 
 ## Yerel geliştirme
 
@@ -46,3 +48,11 @@ TEST_DATABASE_URL=postgresql://... python -m pytest -q
 # Ön yüz
 cd web && npm ci && npm run build
 ```
+
+## Kurum verisi ve format profilleri
+
+- `server/app/data/kurumlar.json`: YÖK Atlas'taki 228 üniversite, fakülte ve lisans programları (topluluk derlemesi, 2026-2027) ile URAP 2025-2026 ilk 50 üniversitenin e-posta alan adları ve bulunan format kaynakları. Üretmek için: `python server/scripts/build_kurum_data.py --yokatlas yokatlas.json --urap server/scripts/urap50_kaynaklar.json`.
+- `server/app/data/formatlar.json`: varsayılan YÖK/AKTS profili ve kurum/fakülte katmanları (ör. Piri Reis İİBF formları FR.İBF.14, FR.İBF.ING.02, FR.İBF.16).
+- API açılışta veriyi yükler (`app/seed.py`); dosyalar değişmediyse hiçbir şey yapmaz. Hocaların eklediği kurumlara ve "kurum onayladı" durumundaki profillere dokunmaz.
+- Etkin format: varsayılan → üniversite → fakülte → bölüm; alt katman yalnız farkı tutar (`app/formats.py`).
+- Logo dağıtılmaz; hoca kendi logosunu ve şablonlarını yükler (`user_assets`), yalnız kendi derslerinde kullanılır.
