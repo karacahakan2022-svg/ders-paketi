@@ -29,6 +29,7 @@ Anahtarlar koda ve sohbete yazılmaz; yalnız ilgili panelin ortam değişkenler
 | `VITE_API_URL` | Netlify | Render API adresi, ör. `https://ders-paketi-api.onrender.com` |
 | `VITE_SUPABASE_URL` | Netlify | `SUPABASE_URL` ile aynı |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Netlify | Supabase › API Keys › Publishable key (`sb_publishable_...`) |
+| `LLM_TASKS`, `COURSE_BUDGET_USD` | Render, iki hizmet (isteğe bağlı) | Görev başına model/efor tablosu (JSON) ve ders başına hedef (varsayılan 10). |
 | `AFFILIATE_ADOBE`, `AFFILIATE_SHUTTERSTOCK`, `AFFILIATE_ISTOCK`, `AFFILIATE_CANVA` | Render, API (isteğe bağlı) | Ortaklık programı panelindeki yönlendirme bağlantısı, hedef adres yerine `{url}` yazılır. Hesap açılınca girilir. |
 
 ## Supabase giriş ayarları
@@ -134,6 +135,14 @@ Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 - Dil dersin dil düzenine göre (TR, EN ya da TR-EN; iki dilde etiketler "Türkçe / English", içerik iki satır).
 - Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
 - Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
+
+## Ders başına maliyet (hedef 10 $)
+
+Hedef: bir dersin bütün dönemi (14 hafta × ortalama 1,3 sürüm, vize, final, quiz, ödev) en çok 10 $ model gideri (COURSE_BUDGET_USD).
+- Görev başına model ve efor: server/app/llm.py TASKS. Haftanın ilk dili ve sınav soruları Opus 5.5 yüksek efor; İngilizce eşi, düzeltme turları, komutlar, quiz ve ödev Opus orta efor; kör çözüm Sonnet 5.5; olgu kaynağı ve bilgi paketi Sonnet düşük; sunumsuz "çok kolay" denetimi ve video seçimi Haiku 5.5. LLM_TASKS ortam değişkeni (JSON) tabloyu değiştirir.
+- Toplu işlem (Message Batches, yarı fiyat): hafta hazırlarken "Bir saat içinde" seçilirse iş her model çağrısında "bekliyor" durumuna geçer, sonuç gelince baştan oynatılır; biten çağrılar llm_results tablosundan okunur (migration 0020). Ders tarihi en az 3 gün sonraysa bu seçenek varsayılandır. Toplu işlem hata verir ya da 24 saati aşarsa çağrı normal yoldan yapılır.
+- Ölçüm: her işin usage alanında model başına token ve cost_usd (server/app/maliyet.py). Yönetici: GET /api/admin/costs (ders başına harcanan, haftalık ortalama, dönem tahmini, hedefi aşan ders sayısı). Kalite seti raporu "ders başına dönem tahmini" satırını yazar.
+- Tahmin (gerçek ölçüm değil; ilk anahtarlı kalite seti koşusunda doğrulanacak): hafta başına yaklaşık 1,0 $ (anlık) ve 0,5 $ (toplu). Dönem: anlık ~20 $, haftalar toplu ~12 $. 10 $'ın altı için sıradaki adımlar: sınavı da toplu işleme almak ve İngilizce eşlemeyi Sonnet 5.5'te denemek (kalite seti karşılaştırmasıyla).
 
 ## Kurulabilen web uygulaması (PWA)
 

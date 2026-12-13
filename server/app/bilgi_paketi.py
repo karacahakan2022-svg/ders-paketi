@@ -177,8 +177,7 @@ def produce(job: dict, step) -> dict:
     text, used = gather(course["id"], (course["profile"] or {}).get("catalog_url", ""), allowed)
     step("Profil önerisi hazırlanıyor")
     usage = llm.Usage()
-    raw = llm.write(SYSTEM, f"DERS: {course['code']} {course['name_tr']}\n\nBİLGİ PAKETİ METNİ:\n{text}", usage, "bilgi_paketi",
-                    model=llm.SOLVER_MODEL, effort="low")
+    raw = llm.write(SYSTEM, f"DERS: {course['code']} {course['name_tr']}\n\nBİLGİ PAKETİ METNİ:\n{text}", usage, "bilgi_paketi")
     t = raw.strip()
     i, j = t.find("{"), t.rfind("}")
     try:

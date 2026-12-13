@@ -75,7 +75,7 @@ def extract(md: str, sources: str, week: int, usage: llm.Usage) -> list[dict]:
     """Olgu listesi; her biri slide, claim, source_name, pages, quote, quote_found taşır."""
     names = source_names(sources)
     try:
-        raw = llm.write(SYSTEM, build_user(md, sources, week), usage, "facts", model=llm.SOLVER_MODEL, effort="low")
+        raw = llm.write(SYSTEM, build_user(md, sources, week), usage, "facts")
     except llm.LLMError as e:          # olgu listesi üretimi durdurmaz
         log.warning("olgu listesi çıkarılamadı: %s", e)
         return []

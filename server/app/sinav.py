@@ -235,7 +235,7 @@ def blind_solve(items: list[dict], lang: str, slides: dict[str, str], usage: llm
         perm = list(range(4)); rnd.shuffle(perm)
         opts = it[f"options_{lang}"]
         shown.append({**it, "_shown": [opts[k] for k in perm], "_correct": "ABCD"[perm.index(0)]})
-    text = llm.write(sp.SOLVER, sp.build_solver(shown, lang, slides), usage, "blind", model=llm.SOLVER_MODEL, effort="high")
+    text = llm.write(sp.SOLVER, sp.build_solver(shown, lang, slides), usage, "blind")
     try:
         answers = parse_json_list(text)
     except ProduceError:
@@ -269,8 +269,7 @@ def cold_solve(items: list[dict], lang: str, usage: llm.Usage, seed: int) -> lis
         opts = it[f"options_{lang}"]
         shown.append({**it, "_shown": [opts[k] for k in perm], "_correct": "ABCD"[perm.index(0)]})
     try:
-        answers = parse_json_list(llm.write(sp.COLD_SOLVER, sp.build_cold(shown, lang), usage, "cold",
-                                            model=llm.SOLVER_MODEL, effort="low"))
+        answers = parse_json_list(llm.write(sp.COLD_SOLVER, sp.build_cold(shown, lang), usage, "cold"))
     except (ProduceError, llm.LLMError):
         log.warning("kolaylık denetimi yapılamadı")
         return []

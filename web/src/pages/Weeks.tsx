@@ -16,7 +16,7 @@ import { useCourse } from './CourseLayout'
 
 const DOC: Record<string, string> = { sunum: 'Sunum', anlatim_notu: 'Anlatım notu' }
 const fmtDate = (s: string) => new Date(s).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-const active = (r: WeekRow) => r.job && (r.job.status === 'kuyrukta' || r.job.status === 'calisiyor')
+const active = (r: WeekRow) => r.job && (r.job.status === 'kuyrukta' || r.job.status === 'calisiyor' || r.job.status === 'bekliyor')
 
 export function Weeks() {
   const { course } = useCourse()
@@ -50,7 +50,7 @@ export function Weeks() {
         <ol className="week-list">
           {rows.map((r) => (
             <WeekItem key={r.week} courseId={course.id} r={r} open={open === r.week} onToggle={() => setOpen(open === r.week ? null : r.week)}
-              disabled={course.missing.length > 0} defaults={course.settings} onStarted={() => { setOpen(null); load() }} />
+              disabled={course.missing.length > 0} defaults={course.settings} termStart={course.profile.term_start || undefined} onStarted={() => { setOpen(null); load() }} />
           ))}
         </ol>
       )}
@@ -58,8 +58,8 @@ export function Weeks() {
   )
 }
 
-function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }: {
-  courseId: string; r: WeekRow; open: boolean; onToggle: () => void; disabled: boolean; defaults?: Settings; onStarted: () => void
+function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted, termStart }: {
+  courseId: string; r: WeekRow; open: boolean; onToggle: () => void; disabled: boolean; defaults?: Settings; onStarted: () => void; termStart?: string
 }) {
   const busy = active(r)
   const d = r.draft
@@ -72,7 +72,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
           {r.topic_tr ? <strong>{r.topic_tr}</strong> : <span className="muted">Konu girilmedi; ders profilinden ve kaynaklardan seçilir</span>}
           {r.note && <span className="fine">{r.note}</span>}
           <span className="wk-state">
-            {busy && <span className="running" role="status">{r.job!.status === 'kuyrukta' ? 'Sırada' : `Hazırlanıyor: ${r.job!.step || 'başladı'}`}</span>}
+            {busy && <span className="running" role="status">{r.job!.status === 'kuyrukta' ? 'Sırada' : r.job!.status === 'bekliyor' ? 'Bir saat içinde hazır olacak (toplu işlem); bu sayfadan ayrılabilirsiniz' : `Hazırlanıyor: ${r.job!.step || 'başladı'}`}</span>}
             {!busy && failed && <span className="error">Hazırlanamadı: {r.job!.error}</span>}
             {!busy && !failed && d && <span className="ok">Sürüm {d.version} hazır, {fmtDate(d.created_at)} · {LABEL[d.language_layout]} · {d.settings.slides_per_week} slayt</span>}
             {!busy && !failed && !d && <span className="muted">Henüz hazırlanmadı</span>}
@@ -94,7 +94,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
       {d && !busy && <Commands courseId={courseId} target="hafta" week={r.week} onApplied={onStarted} />}
       {d && !busy && <WeekShare courseId={courseId} week={r.week} version={d.version} />}
       {d && !busy && <div className="fb-wrap"><TimeFeedback kind="hafta" draftId={d.id} guess={300} /></div>}
-      {open && <ProducePanel courseId={courseId} week={r.week} defaults={defaults} last={d} onStarted={onStarted} />}
+      {open && <ProducePanel courseId={courseId} week={r.week} defaults={defaults} last={d} onStarted={onStarted} termStart={termStart} />}
     </li>
   )
 }
@@ -149,7 +149,18 @@ function Review({ d }: { d: WeekDraft }) {
 
 type Choice = Record<string, string>
 
-function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId: string; week: number; defaults?: Settings; last: WeekDraft | null; onStarted: () => void }) {
+// Dersin tarihi en az üç gün sonraysa toplu işlem (bir saat içinde, model gideri yarı) önerilir.
+function lectureDaysAway(termStart: string | undefined, week: number): number | null {
+  if (!termStart) return null
+  const d = new Date(termStart + 'T09:00:00')
+  if (Number.isNaN(d.getTime())) return null
+  d.setDate(d.getDate() + (week - 1) * 7)
+  return Math.floor((d.getTime() - Date.now()) / 86400000)
+}
+
+function ProducePanel({ courseId, week, defaults, last, onStarted, termStart }: { courseId: string; week: number; defaults?: Settings; last: WeekDraft | null; onStarted: () => void; termStart?: string }) {
+  const away = lectureDaysAway(termStart, week)
+  const [batch, setBatch] = useState(away !== null && away >= 3)
   const [choice, setChoice] = useState<Choice>({})
   const [instruction, setInstruction] = useState('')
   const [busy, setBusy] = useState(false)
@@ -161,7 +172,7 @@ function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId:
     setBusy(true); setErr('')
     try {
       const settings = Object.fromEntries(Object.entries(choice).filter(([, v]) => v && v !== 'oto'))
-      await api.produceWeek(courseId, week, { settings, instruction })
+      await api.produceWeek(courseId, week, { settings, instruction, batch })
       onStarted()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -202,6 +213,11 @@ function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId:
         <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={2000}
           placeholder="Örnek: Çözümlü örnekte Türkiye'den bir KOBİ kullanılsın; 2025 verileri öne çıksın." />
       </label>
+      <fieldset className="produce-when">
+        <legend>Ne zaman hazırlansın</legend>
+        <label><input type="radio" name={`when-${week}`} checked={!batch} onChange={() => setBatch(false)} /> Şimdi <span className="fine">(birkaç dakika)</span></label>
+        <label><input type="radio" name={`when-${week}`} checked={batch} onChange={() => setBatch(true)} /> Bir saat içinde <span className="fine">(toplu işlem; sonuç aynı, sistemin model gideri yarıya iner{away !== null && away >= 3 ? `, ders ${away} gün sonra` : ''})</span></label>
+      </fieldset>
       <div className="actions">
         <button className="primary" disabled={busy} onClick={start}>{busy ? 'Sıraya alınıyor…' : `${week}. haftayı hazırla`}</button>
         {err && <span className="error" role="alert">{err}</span>}

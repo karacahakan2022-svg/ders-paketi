@@ -166,7 +166,7 @@ def pick(items: list[dict], course: dict, topic: str, usage: llm.Usage) -> dict 
     prompt = (f"DERS: {course.get('code')} {course.get('name_tr')}\nHAFTANIN KONUSU: {topic}\n\nADAYLAR:\n"
               + "\n".join(lines) + "\n\nEn uygun adayın numarası (yoksa 0):")
     try:
-        ans = llm.write(PICK_SYSTEM, prompt, usage, "video_pick", model=llm.SOLVER_MODEL, effort="low")
+        ans = llm.write(PICK_SYSTEM, prompt, usage, "video_pick")
     except Exception:  # noqa: BLE001
         log.exception("video seçimi yapılamadı")
         return None

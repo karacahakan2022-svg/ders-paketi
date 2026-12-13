@@ -759,6 +759,8 @@ class ProduceIn(BaseModel):
     # Haftanın üretim ayarları; boş ya da "oto" alan ders varsayılanını kullanır.
     settings: dict[str, Any] = Field(default_factory=dict)
     instruction: str = Field(default="", max_length=2000)
+    # Toplu işlem (Message Batches): hafta bir saat içinde hazırlanır, model gideri yarıya iner.
+    batch: bool = False
 
 
 def _week_no(week: int) -> int:
@@ -865,7 +867,7 @@ def produce_quiz(course_id: str, week: int, body: QuizIn, user: User = Depends(c
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
         busy = c.execute(
-            "select course_id::text, kind, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+            "select course_id::text, kind, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor','bekliyor')", (user.id,)
         ).fetchall()
         if any(r["course_id"] == course_id and r["kind"] == "quiz" and r["week"] == week for r in busy):
             raise HTTPException(409, "Bu haftanın quizi zaten hazırlanıyor.")
@@ -929,7 +931,7 @@ def produce_assignment(course_id: str, kind: str, body: AssignmentIn, user: User
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
         busy = c.execute(
-            "select course_id::text, kind, payload->>'kind' as sub from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')",
+            "select course_id::text, kind, payload->>'kind' as sub from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor','bekliyor')",
             (user.id,)).fetchall()
         if any(r["course_id"] == course_id and r["kind"] == "odev" and r["sub"] == kind for r in busy):
             raise HTTPException(409, "Bu ödev zaten hazırlanıyor.")
@@ -1049,7 +1051,7 @@ def suggest_profile(course_id: str, user: User = Depends(current_user)) -> dict:
         raise HTTPException(409, "Önce Kaynaklar'a dersin bilgi paketini yükleyin ya da profile bilgi paketi bağlantısını yazıp kaydedin.")
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
-        if c.execute("select 1 from public.jobs where course_id=%s and kind='profil' and status in ('kuyrukta','calisiyor')",
+        if c.execute("select 1 from public.jobs where course_id=%s and kind='profil' and status in ('kuyrukta','calisiyor','bekliyor')",
                      (course_id,)).fetchone():
             raise HTTPException(409, "Profil önerisi zaten hazırlanıyor.")
         job = c.execute(
@@ -1211,7 +1213,7 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
         busy = c.execute(
-            "select course_id::text, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+            "select course_id::text, week from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor','bekliyor')", (user.id,)
         ).fetchall()
         if any(r["course_id"] == course_id and r["week"] == week for r in busy):
             raise HTTPException(409, "Bu hafta zaten hazırlanıyor.")
@@ -1227,7 +1229,7 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
         job = c.execute(
             """insert into public.jobs(course_id, owner_id, kind, week, payload)
                values (%s,%s,'hafta',%s,%s) returning id::text, kind, status, step, week, created_at""",
-            (course_id, user.id, week, Jsonb({"week": week, "settings": body.settings, "instruction": body.instruction.strip()})),
+            (course_id, user.id, week, Jsonb({"week": week, "settings": body.settings, "instruction": body.instruction.strip(), "batch": body.batch})),
         ).fetchone()
         c.commit()
     _log_decision(course_id, user, body.instruction.strip() or f"{week}. haftayı üret",
@@ -1331,7 +1333,7 @@ def apply_videos(course_id: str, week: int, user: User = Depends(current_user)) 
     if not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course["id"], week)):
         raise HTTPException(409, "Bu hafta henüz üretilmedi; videolar ilk üretimde sunuma girer.")
     with db.conn() as c:
-        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor')",
+        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor','bekliyor')",
                      (course["id"], week)).fetchone():
             raise HTTPException(409, "Bu hafta için süren bir iş var; bitince yeniden deneyin.")
         job = c.execute(
@@ -1431,7 +1433,7 @@ def apply_photos(course_id: str, week: int, user: User = Depends(current_user)) 
     if not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course["id"], week)):
         raise HTTPException(409, "Bu hafta henüz üretilmedi; fotoğraflar ilk üretimde sunuma girer.")
     with db.conn() as c:
-        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor')",
+        if c.execute("select 1 from public.jobs where course_id=%s and week=%s and status in ('kuyrukta','calisiyor','bekliyor')",
                      (course["id"], week)).fetchone():
             raise HTTPException(409, "Bu hafta için süren bir iş var; bitince yeniden deneyin.")
         job = c.execute(
@@ -1460,6 +1462,25 @@ def partner_click(body: PartnerClick, user: User = Depends(current_user)) -> Non
         cid = None
     db.execute("insert into public.partner_clicks(owner_id, course_id, week, partner) values (%s,%s,%s,%s)",
                (user.id, cid, body.week, body.partner))
+
+
+@app.get("/api/admin/costs")
+def admin_costs(course_id: str | None = None, user: User = Depends(current_user)) -> dict:
+    """Model maliyeti: ders başına harcanan, haftalık ortalama ve dönem tahmini (hedef COURSE_BUDGET_USD, 10 $)."""
+    from . import maliyet
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici görebilir.")
+    if course_id:
+        return {"courses": [{"course_id": course_id, **maliyet.course_report(_uuid_or_none(course_id) or "")}]}
+    ids = db.fetchall(
+        """select c.id::text, c.code from public.courses c
+           where exists(select 1 from public.jobs j where j.course_id=c.id and j.status='bitti')
+           order by c.created_at desc limit 200""")
+    rows = [{"course_id": r["id"], "code": r["code"], **maliyet.course_report(r["id"])} for r in ids]
+    proj = [r["projection_usd"] for r in rows if r["projection_usd"] is not None]
+    return {"target_usd": maliyet.target_usd(), "courses": rows,
+            "median_projection_usd": sorted(proj)[len(proj) // 2] if proj else None,
+            "over_target": sum(1 for r in rows if r["over_target"])}
 
 
 @app.get("/api/admin/partner-clicks")
@@ -1523,7 +1544,7 @@ def _start_command(course_id: str, user: User, body: CommandIn, target: str, wee
         raise HTTPException(409, "Komut sınav üzerinde çalışır. Önce sınavı hazırlayın.")
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
-        busy = c.execute("select course_id::text, kind, week, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')",
+        busy = c.execute("select course_id::text, kind, week, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor','bekliyor')",
                          (user.id,)).fetchall()
         if any(r["course_id"] == course_id and ((week and r["week"] == week) or (exam and r["exam"] == exam)) for r in busy):
             raise HTTPException(409, "Bu " + ("hafta" if week else "sınav") + " için bir iş sürüyor. Bitince yeniden deneyin.")
@@ -1747,7 +1768,7 @@ def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(c
     with db.conn() as c:
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
         busy = c.execute(
-            "select course_id::text, kind, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor')", (user.id,)
+            "select course_id::text, kind, exam from public.jobs where owner_id=%s and status in ('kuyrukta','calisiyor','bekliyor')", (user.id,)
         ).fetchall()
         if any(r["course_id"] == course_id and r["kind"] == "sinav" and r["exam"] == exam for r in busy):
             raise HTTPException(409, "Bu sınav zaten hazırlanıyor.")

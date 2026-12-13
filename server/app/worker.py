@@ -126,7 +126,8 @@ def claim() -> dict | None:
         )
         row = c.execute(
             """update public.jobs set status='calisiyor', started_at=now(), attempts=attempts+1, step='başladı'
-               where id = (select id from public.jobs where status='kuyrukta'
+               where id = (select id from public.jobs
+                           where status='kuyrukta' or (status='bekliyor' and run_after <= now())
                            order by created_at for update skip locked limit 1)
                returning id::text, course_id::text, owner_id::text, kind, payload"""
         ).fetchone()
@@ -146,6 +147,8 @@ def run_one() -> bool:
     log.info("iş başladı: %s %s", job["kind"], job["id"])
     p = Progress(job["id"])
     fn = HANDLERS.get(job["kind"])
+    from .llm import BATCH, Deferred
+    tok = BATCH.set(bool((job.get("payload") or {}).get("batch")))
     try:
         if not fn:
             raise RuntimeError(f"bilinmeyen iş türü: {job['kind']}")
@@ -155,12 +158,22 @@ def run_one() -> bool:
             (Jsonb(result or {}), job["id"]),
         )
         log.info("iş bitti: %s", job["id"])
+    except Deferred as d:
+        # Toplu işlem: iş park eder; sonuç gelince baştan oynatılır, biten çağrılar llm_results'tan okunur.
+        db.execute(
+            """update public.jobs set status='bekliyor', step='Toplu işlemde, sonuç bekleniyor',
+                      run_after=now() + make_interval(secs => %s), attempts=0 where id=%s""",
+            (d.wait_seconds, job["id"]),
+        )
+        log.info("iş toplu işlemde bekliyor: %s", job["id"])
     except Exception as e:  # noqa: BLE001
         log.error("iş hata verdi: %s\n%s", job["id"], traceback.format_exc())
         db.execute(
             "update public.jobs set status='hata', error=%s, finished_at=now() where id=%s",
             (_user_message(e)[:2000], job["id"]),
         )
+    finally:
+        BATCH.reset(tok)
     return True
 
 
