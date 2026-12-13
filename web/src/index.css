@@ -426,3 +426,21 @@ html { scroll-behavior: smooth; }
 .ws-foot { display: flex; gap: 1rem; align-items: baseline; flex-wrap: wrap; }
 .ws-mix { margin: 0.25rem 0 0 2.75rem; }
 @media (prefers-reduced-motion: reduce) { .ws-bar span { transition: none; } }
+
+/* Syllabus */
+.syl { display: grid; gap: 1rem; max-width: 60rem; }
+.syl-warn { border-left: 3px solid #b26a00; background: #fff8ec; padding: 0.75rem 1rem; border-radius: 0 6px 6px 0; font-size: 0.9375rem; }
+.syl-warn p { margin: 0 0 0.25rem; font-weight: 600; }
+.syl-warn ul { margin: 0 0 0.5rem; padding-left: 1.1rem; }
+.syl-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.syl-last { display: inline-flex; gap: 0.5rem; align-items: center; color: var(--ink-2); font-size: 0.9375rem; }
+.syl-h { margin: 0.5rem 0 0; font-size: 1rem; }
+.syl-table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+.syl-table th { text-align: left; font-weight: 600; font-size: 0.8125rem; color: var(--ink-2); border-bottom: 1px solid var(--rule); padding: 0.4rem 0.5rem; }
+.syl-table td { border-bottom: 1px solid var(--rule); padding: 0.45rem 0.5rem; vertical-align: top; }
+.syl-table .num { text-align: right; font-variant-numeric: tabular-nums; width: 4rem; }
+.syl-table tr.marked td { background: var(--sea-tint, #e6f0f2); }
+.syl-table tr.total td { font-weight: 600; border-bottom: 0; }
+.syl-table tr.total.bad td { color: #a33a00; }
+.syl-assess { max-width: 34rem; }
+.syl-en { display: block; color: var(--ink-2); font-style: italic; font-size: 0.875rem; }
