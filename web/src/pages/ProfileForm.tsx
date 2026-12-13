@@ -6,6 +6,7 @@ import { useCourse } from './CourseLayout'
 import { FormatSection } from '../components/FormatSection'
 import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/settings'
 import { Stepper } from '../components/Stepper'
+import { ProfileSuggest } from '../components/ProfileSuggest'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -120,6 +121,7 @@ export function ProfileForm() {
             </Field>
           </div>
           <Field label="Bilgi paketi bağlantısı"><input type="url" value={p.catalog_url} onChange={(e) => set('catalog_url', e.target.value)} placeholder="https://" /></Field>
+          <ProfileSuggest courseId={course.id} p={p} apply={setMany} />
         </Section>
 
         <Section id="format" title="Kurum ve format" hint="Belgeler seçtiğiniz birimin formatıyla hazırlanır: önce bölümün, yoksa fakültenin, yoksa üniversitenin formatı, hiçbiri yoksa standart YÖK/AKTS formatı. Kendi şablonunuzu yüklerseniz o kullanılır.">

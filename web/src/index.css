@@ -400,3 +400,10 @@ html { scroll-behavior: smooth; }
 .pub-slide ul { margin: 0.25rem 0 0; padding-left: 1.25rem; line-height: 1.55; }
 .pub-fig { margin: 0.75rem 0 0; font-style: italic; }
 .pub-cta { max-width: 52rem; padding: 1rem 1.25rem; border-left: 3px solid var(--accent, #12505e); background: #fff; }
+
+/* Bilgi paketinden profil önerisi */
+.psug { display: grid; gap: 0.5rem; margin-top: 0.25rem; }
+.psug-line { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.psug-panel { border: 1px solid var(--line, #d9dee4); border-radius: 6px; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; background: #fff; }
+.psug-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.625rem; }
+.psug-val { margin: 0.25rem 0 0 1.75rem; white-space: pre-wrap; font: inherit; font-size: 0.875rem; color: var(--ink, #1d2731); }

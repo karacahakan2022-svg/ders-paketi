@@ -95,6 +95,14 @@ def _fake(task: str, user: str) -> str:
         return _fake_facts(user)
     if task == "odev":
         return _fake_odev()
+    if task == "bilgi_paketi":
+        return json.dumps({
+            "course_type": "Seçmeli", "ects": 5, "hours_theory": 3, "hours_practice": 0,
+            "objectives_tr": "Dersin amacı yat limanı işletmeciliğinin temel kararlarını öğretmektir.",
+            "learning_outcomes": [{"tr": "Yat limanının kapasitesini hesaplar.", "en": ""}, {"tr": "Marina gelirini çözümler.", "en": ""}],
+            "weeks": [{"week": 1, "topic_tr": "Yatçılığa giriş"}, {"week": 2, "topic_tr": "Marina türleri"}, {"week": 8, "topic_tr": "", "note": "Ara sınav"}],
+            "assessments": [{"kind": "vize", "weight": 40}, {"kind": "final", "weight": 60}, {"kind": "yok", "weight": 5}],
+        }, ensure_ascii=False)
     if task == "exam_fix":
         return "[]"
     if task == "exam_open":

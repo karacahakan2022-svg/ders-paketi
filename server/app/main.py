@@ -1022,6 +1022,35 @@ def public_share(token: str) -> dict:
     }
 
 
+# --- Bilgi paketinden profil önerisi ------------------------------------------------
+
+@app.get("/api/courses/{course_id}/profile/suggest")
+def get_profile_suggestion(course_id: str, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    job = db.fetchone(
+        """select id::text, status, step, error, result, created_at from public.jobs
+           where course_id=%s and kind='profil' order by created_at desc limit 1""", (course_id,))
+    return {"job": job}
+
+
+@app.post("/api/courses/{course_id}/profile/suggest", status_code=201)
+def suggest_profile(course_id: str, user: User = Depends(current_user)) -> dict:
+    course = _course_out(_own_course(course_id, user))
+    has_doc = db.fetchone("select 1 from public.sources where course_id=%s and kind='bilgi_paketi' and text_path is not null limit 1", (course_id,))
+    if not has_doc and not (course["profile"].get("catalog_url") or "").strip():
+        raise HTTPException(409, "Önce Kaynaklar'a dersin bilgi paketini yükleyin ya da profile bilgi paketi bağlantısını yazıp kaydedin.")
+    with db.conn() as c:
+        c.execute("select pg_advisory_xact_lock(hashtext(%s))", (user.id,))
+        if c.execute("select 1 from public.jobs where course_id=%s and kind='profil' and status in ('kuyrukta','calisiyor')",
+                     (course_id,)).fetchone():
+            raise HTTPException(409, "Profil önerisi zaten hazırlanıyor.")
+        job = c.execute(
+            "insert into public.jobs(course_id, owner_id, kind, payload) values (%s,%s,'profil','{}') returning id::text, status, step, created_at",
+            (course_id, user.id)).fetchone()
+        c.commit()
+    return job
+
+
 # --- Olguların kaynakları ------------------------------------------------------------
 
 def _is_uuid(v: str) -> bool:

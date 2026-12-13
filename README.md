@@ -117,6 +117,13 @@ davet eden en çok 10 ödül). Paylaşım: `POST/GET /api/courses/{id}/weeks/{w}
 `GET /api/public/share/{token}` haftanın sayfalarını (anlatım notu ve kaynakça olmadan) ve sunum PDF'inin imzalı bağlantısını verir. Ön yüz: `/ornek/:token`.
 Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
 
+## Bilgi paketinden profil önerisi
+
+`server/app/bilgi_paketi.py` (iş türü `profil`): Kaynaklar'daki `bilgi_paketi` belgelerini, yoksa profildeki bağlantıyı okur (yalnız https ve
+.edu.tr / .edu / hocanın e-posta alan adı; IP, yerel ağ ve 2 MB üstü reddedilir). Sonnet metinde yazanı JSON'a çıkarır, `clean()` alanları
+profile uydurur. Sonuç `jobs.result.suggestion`; profile yazılmaz, hoca formda alan alan seçip işler ve kaydeder.
+Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
+
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.
