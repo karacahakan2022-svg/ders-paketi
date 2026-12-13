@@ -40,8 +40,12 @@ def use_color(hexcolor):
     TH["fill"] = RGBColor(*hex_rgb(tint(hexcolor, 0.88)))
     TH["bar"] = RGBColor(*hex_rgb(hexcolor))
     TH["bar2"] = RGBColor(*hex_rgb(tint(hexcolor, 0.45)))
-F_HEAD = "Georgia"
-F_BODY = "Calibri"
+# Tema galerisi (13.12.2026): ders.json theme "font_head", "font_body" ve "style" ("cizgi" varsayılan; "serit" solda renkli şerit
+# ve renkli kapak bandı). Yazı genişliği tahmini gövde yazı tipine göre ölçeklenir (Calibri 1,0).
+F_HEAD = CFG.get("theme", {}).get("font_head") or "Georgia"
+F_BODY = CFG.get("theme", {}).get("font_body") or "Calibri"
+STYLE = CFG.get("theme", {}).get("style") or "cizgi"
+WIDTH = {"Calibri": 1.0, "Carlito": 1.0, "Arial": 1.1, "Liberation Sans": 1.1, "Cambria": 1.07, "Caladea": 1.07}.get(F_BODY, 1.08)
 W, H = 13.333, 7.5
 M = 0.6
 TITLE_Y = 0.42
@@ -126,7 +130,7 @@ def cell_border(cell, top=None, bottom=None, left=None, right=None):
 
 # ---------- text measurement (rough) ----------
 def est_lines(text, width_in, size_pt, bold=False):
-    cw = size_pt / 72.0 * (0.49 if not bold else 0.53)   # average Calibri glyph width in inches
+    cw = size_pt / 72.0 * (0.49 if not bold else 0.53) * WIDTH   # average Calibri glyph width in inches, scaled to the body font
     per_line = max(10, int(width_in / cw))
     n = 0
     for para in text.split("\n"):
@@ -162,6 +166,8 @@ def header(slide, num, title, page_no, scope=None):
         r = p.add_run(); r.text = num + "   "; r.font.size = Pt(size - 6); r.font.name = F_HEAD; rgb(r, GRAY)
     r = p.add_run(); r.text = title; r.font.size = Pt(size); r.font.bold = True; r.font.name = F_HEAD; rgb(r, TH["acc"])
     line(slide, M, RULE_Y, W - M, RULE_Y, TH["acc"], 1.0)
+    if STYLE == "serit":
+        rect(slide, 0, 0, 0.16, H, TH["acc"])
     footer(slide, page_no)
 
 def footer(slide, page_no):
@@ -290,8 +296,12 @@ def slide_title(prs, s, meta, page_no, lang):
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     course = CFG["course_tr"] if lang == "tr" else CFG["course_en"]
     inst = CFG["inst_tr"] if lang == "tr" else CFG["inst_en"]
-    add_text(slide, M, 0.55, W - 2 * M, 0.3, inst, size=11, color=GRAY)
-    line(slide, M, 0.95, W - M, 0.95, TH["acc"], 1.0)
+    if STYLE == "serit":
+        rect(slide, 0, 0, W, 1.25, TH["acc"])
+        add_text(slide, M, 0.55, W - 2 * M, 0.3, inst, size=11, color=WHITE)
+    else:
+        add_text(slide, M, 0.55, W - 2 * M, 0.3, inst, size=11, color=GRAY)
+        line(slide, M, 0.95, W - M, 0.95, TH["acc"], 1.0)
     add_text(slide, M, 2.0, W - 2 * M, 0.4, course, size=16, color=TH["acc"])
     wk = s["fields"].get("week_label", "")
     add_text(slide, M, 2.45, W - 2 * M, 0.4, wk, size=14, color=GRAY)

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import os as _os
 sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from course_cfg import CFG, color_of, shared_of, hex_rgb
+BODY_FONT = CFG.get("theme", {}).get("font_body") or "Calibri"   # tema galerisi (13.12.2026)
 from docx import Document
 from docx.shared import Pt, RGBColor, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -17,12 +18,12 @@ def col(hexcolor):
     return RGBColor(*hex_rgb(hexcolor)) if hexcolor else NAVY
 
 def set_font(run, size=11, bold=False, color=None, italic=False):
-    run.font.name = "Calibri"; run.font.size = Pt(size); run.font.bold = bold; run.font.italic = italic
+    run.font.name = BODY_FONT; run.font.size = Pt(size); run.font.bold = bold; run.font.italic = italic
     rpr = run._element.get_or_add_rPr()
     rfonts = rpr.find(qn("w:rFonts"))
     if rfonts is None:
         rfonts = OxmlElement("w:rFonts"); rpr.append(rfonts)
-    for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"): rfonts.set(qn(a), "Calibri")
+    for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"): rfonts.set(qn(a), BODY_FONT)
     if color is not None: run.font.color.rgb = color
 
 def add_page_number(section):
@@ -45,8 +46,8 @@ def build(tr_json, en_json, out):
     sec = doc.sections[0]
     sec.page_height = Cm(29.7); sec.page_width = Cm(21.0)
     sec.left_margin = sec.right_margin = Cm(2.2); sec.top_margin = Cm(2.0); sec.bottom_margin = Cm(2.0)
-    st = doc.styles["Normal"]; st.font.name = "Calibri"; st.font.size = Pt(11)
-    st.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
+    st = doc.styles["Normal"]; st.font.name = BODY_FONT; st.font.size = Pt(11)
+    st.element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
     wk = tr["meta"]["week"]
     wk2 = str(wk).zfill(2)
     head_col = col(color_of({}, wk2))

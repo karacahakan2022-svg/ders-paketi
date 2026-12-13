@@ -134,6 +134,15 @@ Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 - Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
 - Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
 
+## Tema galerisi
+
+Ders profilinin Format bölümünde altı hazır tema seçilir (server/app/data/temalar.json, server/app/temalar.py, GET /api/themes).
+Tema sunumun, anlatım notunun ve sınav kâğıdının rengini, başlık ve gövde yazı tiplerini ve sayfa düzenini (çizgi ya da solda renkli şerit + renkli kapak bandı) verir.
+"Otomatik" (varsayılan) kurum formatındaki rengi kullanır, yoksa Klasik tema. Seçilen tema kurum rengini geçersiz kılar; renk yine erisilebilirlik.safe_accent'ten geçer.
+Yazı tipleri Office'te bulunan ve sunucuda ölçü eşi olan ailelerdir (Calibri=Carlito, Cambria=Caladea, Arial=Liberation Sans).
+Araç kutusu ders.json "theme" alanından font_head, font_body ve style okur (render2, notes2, exam_paper).
+Önizleme görselleri web/public/temalar/*.png; temalar değişince `cd server && python -m scripts.tema_onizleme` ile yeniden üretilir.
+
 ## Hazır komutlar
 
 Haftalar ve Sınavlar ekranında her hazır sürümün altında "Hazır komutlar" açılır (server/app/komutlar.py, migration 0018 command_runs).

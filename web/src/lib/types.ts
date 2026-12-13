@@ -83,6 +83,7 @@ export type Profile = {
   department_id?: string | null
   formats?: Partial<Record<DocType, string>>
   logo_asset_id?: string | null
+  theme?: string
 }
 
 export type Course = {
@@ -302,3 +303,5 @@ export type CommandRun = {
   result: { changes?: Record<string, SlideChange[]> | ItemChange[]; report?: { index: number; basis: string; problem: string }[]; solved?: number; total?: number }
   created_at: string; job: JobLite; applied_job: JobLite
 }
+
+export type Theme = { key: string; name: string; accent: string; font_head: string; font_body: string; style: 'cizgi' | 'serit'; about: string; preview: string }

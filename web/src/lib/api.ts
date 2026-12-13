@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef, Theme } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -88,6 +88,7 @@ export const api = {
   units: (iid: string) => request<Unit[]>(`/api/institutions/${iid}/units`),
   effectiveFormat: (q: { institution_id?: string | null; faculty_id?: string | null; department_id?: string | null }) =>
     request<EffectiveFormat>('/api/formats/effective?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()),
+  themes: () => request<Theme[]>('/api/themes'),
   assets: () => request<Asset[]>('/api/assets'),
   uploadAsset: (fd: FormData) => request<Asset>('/api/assets', { method: 'POST', body: fd }),
   deleteAsset: (id: string) => request<void>(`/api/assets/${id}`, { method: 'DELETE' }),

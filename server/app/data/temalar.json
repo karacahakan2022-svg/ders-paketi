@@ -1,0 +1,17 @@
+{
+  "_note": "Hazır tema galerisi (13.12.2026). Yazı tipleri Office'te bulunan ve sunucuda ölçü eşi olan ailelerden seçildi: Calibri=Carlito, Cambria=Caladea, Arial=Liberation Sans; Georgia sunucuda DejaVu Serif ile basılır. Renk beyaz zeminde en az 4,5:1 kontrast tutar (erisilebilirlik.safe_accent yine denetler).",
+  "themes": [
+    {"key": "klasik", "name": "Klasik", "accent": "0E5A6B", "font_head": "Georgia", "font_body": "Calibri", "style": "cizgi",
+     "about": "Deniz mavisi başlıklar, serifli başlık yazısı, ince başlık çizgisi. Kurum rengi yoksa kullanılan tema."},
+    {"key": "sade", "name": "Sade", "accent": "2B3A55", "font_head": "Arial", "font_body": "Arial", "style": "cizgi",
+     "about": "Koyu lacivert, tek yazı ailesi. Yoğun tablo ve grafik içeren dersler için."},
+    {"key": "akademik", "name": "Akademik", "accent": "7A1F2B", "font_head": "Cambria", "font_body": "Calibri", "style": "cizgi",
+     "about": "Bordo başlıklar ve Cambria. Hukuk, tarih ve sosyal bilim dersleri için."},
+    {"key": "orman", "name": "Orman", "accent": "2F5D3A", "font_head": "Calibri", "font_body": "Calibri", "style": "serit",
+     "about": "Koyu yeşil, solda renkli şerit ve renkli kapak bandı."},
+    {"key": "gece", "name": "Gece", "accent": "1F3A68", "font_head": "Cambria", "font_body": "Calibri", "style": "serit",
+     "about": "Gece mavisi, renkli kapak bandı. Mühendislik ve denizcilik dersleri için."},
+    {"key": "toprak", "name": "Toprak", "accent": "8A4B12", "font_head": "Georgia", "font_body": "Calibri", "style": "cizgi",
+     "about": "Kahverengi başlıklar, sıcak tonlar. Turizm ve işletme dersleri için."}
+  ]
+}

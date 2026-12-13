@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import type { DocType, EffectiveFormat, Profile } from '../lib/types'
 import { ASSET_LABEL, UploadButton, useAssets } from './Assets'
 import { UnitPicker } from './UnitPicker'
+import { ThemeGallery } from './ThemeGallery'
 
 const DOCS: DocType[] = ['sunum', 'anlatim_notu', 'syllabus', 'bilgi_paketi', 'sinav']
 
@@ -105,6 +106,10 @@ export function FormatSection({ p, set, setMany }: Props) {
           </tr>
         </tbody>
       </table>
+
+      <ThemeGallery value={p.theme ?? 'oto'} onChange={(k) => set('theme', k)}
+        hasInstitutionColor={!!(fmt?.sunum.settings as { colors?: { primary?: string } } | undefined)?.colors?.primary}
+        ownTemplate={(formats.sunum ?? '').startsWith('asset:')} />
     </>
   )
 }

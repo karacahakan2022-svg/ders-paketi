@@ -472,3 +472,17 @@ html { scroll-behavior: smooth; }
 .cmd-cols > div:first-child mark { background: #f3d0cc; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.35); }
 .cmd-notes { margin-top: 0.5rem; }
 .cmd-notes summary { cursor: pointer; color: var(--sea, #0e5a6b); margin-bottom: 0.375rem; }
+
+/* Tema galerisi */
+.themes { border: 0; margin: 1.5rem 0 0; padding: 0; min-width: 0; }
+.themes legend { font-weight: 600; font-size: 1rem; padding: 0; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.875rem; margin-top: 0.75rem; }
+.theme { position: relative; display: grid; gap: 0.25rem; align-content: start; padding: 0.5rem; border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; font-weight: 400; }
+.theme:hover { border-color: var(--ink-2); }
+.theme.on { border-color: var(--sea); box-shadow: 0 0 0 1px var(--sea); }
+.theme input { position: absolute; opacity: 0; pointer-events: none; }
+.theme:has(input:focus-visible) { outline: 2px solid var(--sea); outline-offset: 2px; }
+.theme img { width: 100%; height: auto; border-radius: 3px; background: #fff; }
+.theme-name { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; margin-top: 0.25rem; }
+.theme-name i { width: 0.75rem; height: 0.75rem; border-radius: 2px; display: inline-block; }
+.theme.on .theme-name::after { content: 'Seçili'; margin-left: auto; font-size: 0.75rem; font-weight: 500; color: var(--sea); }
