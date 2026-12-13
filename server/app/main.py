@@ -1335,6 +1335,33 @@ def apply_videos(course_id: str, week: int, user: User = Depends(current_user)) 
     return job
 
 
+# --- Syllabus ------------------------------------------------------------------------
+
+@app.get("/api/courses/{course_id}/syllabus")
+def get_syllabus(course_id: str, user: User = Depends(current_user)) -> dict:
+    from . import syllabus
+    course = _own_course(course_id, user)
+    profile = CourseProfile.model_validate(course["profile"] or {})
+    return {"preview": syllabus.build_plan(course, profile), "latest": syllabus.latest(course_id)}
+
+
+@app.post("/api/courses/{course_id}/syllabus", status_code=201)
+def make_syllabus(course_id: str, user: User = Depends(current_user)) -> dict:
+    from . import syllabus
+    from .hafta import ProduceError
+    course = _course_out(_own_course(course_id, user))
+    if course.get("archived"):
+        raise HTTPException(409, "Ders arşivde. Üretim için dersi yeniden etkinleştirin.")
+    owner = db.fetchone("select full_name, title from public.app_users where id=%s", (user.id,)) or {}
+    profile = CourseProfile.model_validate(course["profile"] or {})
+    author = profile.instructor or " ".join(x for x in [owner.get("title") or "", owner.get("full_name") or ""] if x).strip() \
+        or "Öğretim elemanı"
+    try:
+        return syllabus.produce(course, user.id, author)
+    except ProduceError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.get("/api/outputs/{output_id}/download")
 def download_output(output_id: str, user: User = Depends(current_user)) -> dict:
     try:

@@ -284,3 +284,9 @@ export type PublicShare = {
 
 export type ProfileSuggestion = Partial<Pick<Profile, 'objectives_tr' | 'objectives_en' | 'description_tr' | 'description_en' | 'learning_outcomes' | 'weeks' | 'assessments' | 'textbook' | 'references' | 'credits' | 'ects' | 'hours_theory' | 'hours_practice' | 'course_type' | 'level'>> & { name_en?: string }
 export type SuggestJob = { id: string; status: Job['status']; step: string; error: string | null; created_at: string; result: { suggestion?: ProfileSuggestion; sources?: string[] } } | null
+
+export type SyllabusWeek = { week: number; date_tr: string; date_en: string; topic_tr: string; topic_en: string; note: string; note_en: string }
+export type SyllabusAssessment = { kind: string; label_tr: string; label_en: string; date_tr: string; date_en: string; weight: number }
+export type SyllabusPlan = { weeks: SyllabusWeek[]; assessments: SyllabusAssessment[]; total: number; warnings: string[] }
+export type SyllabusVersion = { id: string; version: number; lang: string; warnings: string[]; created_at: string; outputs: { id: string; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number }[] }
+export type SyllabusInfo = { preview: SyllabusPlan; latest: SyllabusVersion | null }

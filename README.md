@@ -124,6 +124,16 @@ Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
 profile uydurur. Sonuç `jobs.result.suggestion`; profile yazılmaz, hoca formda alan alan seçip işler ve kaydeder.
 Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 
+## Syllabus
+
+`app/syllabus.py`, `web/src/pages/Syllabus.tsx`. Model çağrısı yoktur, kredi düşmez; istek içinde hazırlanır (birkaç saniye).
+
+- Veri ders profilinden: ders bilgileri, içerik ve amaç, öğrenme çıktıları (ÖÇ1...), haftalık konular, değerlendirme, ders kitabı ve kaynaklar, akademik dürüstlük notu, profil açıksa yapay zekâ beyanı.
+- Tarihler `term_start`'tan haftalık; sınav ve ödev tarihleri ilgili haftanın Not sütununa yazılır. Değerlendirme toplamı yüzde 100 değilse, dönem başlangıcı, öğrenme çıktısı, kredi ya da sınav tarihi eksikse önizlemede uyarı çıkar (üretimi durdurmaz).
+- Dil dersin dil düzenine göre (TR, EN ya da TR-EN; iki dilde etiketler "Türkçe / English", içerik iki satır).
+- Hoca Belge formatlarında kendi syllabus şablonunu (`asset:`) seçtiyse belge o şablonun üst bilgisi, alt bilgisi ve biçemleriyle kurulur; gövde yeniden yazılır. Şablon açılamazsa standart biçim ve uyarı.
+- Çıktı docx + etiketli PDF; sürümler `syllabus_versions` (migration 0017), dosyalar `outputs.syllabus_id`; karar günlüğüne "Syllabus sürüm N" yazılır. Uçlar: `GET /api/courses/{id}/syllabus` (önizleme + son sürüm), `POST /api/courses/{id}/syllabus`.
+
 ## Kalite değerlendirme seti
 
 `server/evals/`: dokuz alandan (denizcilik, lojistik, turizm, işletme, hukuk, mühendislik, sağlık, iktisat, eğitim) örnek ders; her birinde ders profili, bir kaynak notu, değerlendirilecek haftalar ve dördünde vize. Toplam 13 hafta, 4 sınav.

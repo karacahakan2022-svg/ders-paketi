@@ -6,10 +6,11 @@ import { configured, supabase } from './lib/supabase'
 import { SessionProvider, useSession } from './lib/session'
 import { MeProvider, profileGaps, useMe } from './lib/me'
 import { Account } from './pages/Account'
-import { CourseLayout, Upcoming } from './pages/CourseLayout'
+import { CourseLayout } from './pages/CourseLayout'
 import { Courses } from './pages/Courses'
 import { Decisions } from './pages/Decisions'
 import { Exams } from './pages/Exams'
+import { Syllabus } from './pages/Syllabus'
 import { Assignments } from './pages/Assignments'
 import { Login, SetPassword } from './pages/Login'
 import { ProfileForm } from './pages/ProfileForm'
@@ -90,7 +91,7 @@ const router = createBrowserRouter([
           { path: 'haftalar', element: <Weeks /> },
           { path: 'sinavlar', element: <Exams /> },
           { path: 'odevler', element: <Assignments /> },
-          { path: 'syllabus', element: <Upcoming title="Syllabus" phase="4">Syllabus, seçtiğiniz biçimde (üniversitenizin formu ya da genel Bologna biçimi) ders profilinden ve akademik takvimden üretilir.</Upcoming> },
+          { path: 'syllabus', element: <Syllabus /> },
           { path: 'gunluk', element: <Decisions /> },
         ],
       },
