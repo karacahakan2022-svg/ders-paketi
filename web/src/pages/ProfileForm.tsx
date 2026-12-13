@@ -136,6 +136,10 @@ export function ProfileForm() {
             <Field label="Dönemin ilk ders günü" className="w-term"><input type="date" value={p.term_start} onChange={(e) => set('term_start', e.target.value)} /></Field>
             <Field label="Ders günü ve saati" className="grow"><input value={p.class_day} onChange={(e) => set('class_day', e.target.value)} placeholder="Salı 13:00-15:50" /></Field>
           </div>
+          <label className="check">
+            <input type="checkbox" checked={p.ai_statement !== false} onChange={(e) => set('ai_statement', e.target.checked)} />
+            Anlatım notunun ve syllabusun sonuna şu cümle eklensin: "Bu materyal Ders Paketi yardımıyla hazırlandı ve öğretim elemanınca gözden geçirildi."
+          </label>
         </Section>
 
         <Section id="icerik" title="Amaç ve içerik" hint="Katalog formu ve syllabus bu metinlerden kurulur.">
