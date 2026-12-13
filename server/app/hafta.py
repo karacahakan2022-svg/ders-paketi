@@ -18,7 +18,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from . import db, formats, kaynak_plani, llm, olgular, prompts
+from . import db, formats, kaynak_plani, llm, olgular, prompts, temalar
 from .config import TOOLKIT_DIR
 from .profile import CourseProfile, resolve_settings
 from .storage import storage
@@ -95,11 +95,17 @@ def toolkit_config(course: dict, profile: CourseProfile, owner: dict, inst: dict
         "instructor": instructor or "Öğretim elemanı", "instructor_short": instructor or "Öğretim elemanı",
         "company": uni_en or uni_tr, "file_prefix": file_prefix(course["code"]),
         "v2_weeks": [], "no_scope_weeks": [], "shared_weeks": {},
-        "theme": {"accent": accent} if accent else {"accent": "0E5A6B"},
+        "theme": theme_config(profile, accent),
     }
     cfg["inst_tr"] = " · ".join(x for x in (cfg["university_tr"], cfg["faculty_tr"], cfg["dept_tr"]) if x)
     cfg["inst_en"] = " · ".join(x for x in (cfg["university_en"], cfg["faculty_en"], cfg["dept_en"]) if x)
     return cfg
+
+
+def theme_config(profile: CourseProfile, accent: str | None) -> dict:
+    """Araç kutusunun "theme" alanı: renk (course_accent sonucu) ile seçilen temanın yazı tipleri ve sayfa düzeni."""
+    t = temalar.get(profile.theme) or temalar.get(temalar.DEFAULT)
+    return {"accent": accent or t["accent"], "font_head": t["font_head"], "font_body": t["font_body"], "style": t["style"]}
 
 
 def a11y_lang(langs: list[str]) -> str:
@@ -253,11 +259,15 @@ def gather_sources(course_id: str, week: int, topic: str = "", shares: dict[str,
 
 def course_accent(profile: CourseProfile, report: dict | None = None) -> str | None:
     """Kurumun ana rengi; beyaz zeminde 4,5:1 kontrastı tutmuyorsa koyulaştırılmış hâli (WCAG AA)."""
-    if profile.formats.get("sunum", "oto") != "standart":
-        eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
+    chosen = temalar.get(profile.theme)
+    if chosen:
+        accent = chosen["accent"]
     else:
-        eff = formats.effective(None)
-    accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+        if profile.formats.get("sunum", "oto") != "standart":
+            eff = formats.effective(profile.institution_id, profile.faculty_id, profile.department_id)
+        else:
+            eff = formats.effective(None)
+        accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
     if not accent:
         return None
     from . import erisilebilirlik as a11y

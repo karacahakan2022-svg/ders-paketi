@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db, formats, kapsam, kota, seed
+from . import db, formats, kapsam, kota, seed, temalar
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
@@ -201,6 +201,11 @@ def list_units(institution_id: str, user: User = Depends(current_user)) -> list[
         if r["parent_id"] in facs:
             facs[r["parent_id"]]["departments"].append({"id": r["id"], "name": r["name"]})
     return sorted(facs.values(), key=lambda f: f["name"])
+
+
+@app.get("/api/themes")
+def list_themes(user: User = Depends(current_user)) -> list[dict]:
+    return temalar.catalog()
 
 
 @app.get("/api/formats/effective")
@@ -492,6 +497,8 @@ def _producible(course: dict) -> None:
 
 
 def _check_course_format(p: CourseProfile, user: User) -> None:
+    if not temalar.valid(p.theme):
+        p.theme = "oto"
     p.institution_id = _uuid_or_none(p.institution_id)
     p.faculty_id = _uuid_or_none(p.faculty_id) if p.institution_id else None
     p.department_id = _uuid_or_none(p.department_id) if p.faculty_id else None
@@ -518,7 +525,7 @@ _FIELD_TR = {
     "glossary": "terim sözlüğü", "student_profile": "öğrenci profili", "instructor": "öğretim elemanı",
     "credits": "kredi", "ects": "AKTS", "language_layout": "dil", "term_start": "dönem başlangıcı",
     "institution_id": "üniversite", "faculty_id": "fakülte", "department_id": "bölüm", "formats": "belge formatları",
-    "logo_asset_id": "logo", "narration": "anlatım", "treatment": "konu işleme", "density": "bilgi içeriği",
+    "logo_asset_id": "logo", "theme": "tema", "narration": "anlatım", "treatment": "konu işleme", "density": "bilgi içeriği",
     "slides_per_week": "slayt sayısı",
 }
 

@@ -22,6 +22,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build2"))
 from course_cfg import CFG, shared_of, hex_rgb, tint
+BODY_FONT = CFG.get("theme", {}).get("font_body") or "Calibri"   # tema galerisi (13.12.2026)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out", "exam", "paper")
@@ -550,8 +551,8 @@ def build(items, cfg, booklet, tr, key):
     sec = doc.sections[0]
     sec.page_height = Cm(29.7); sec.page_width = Cm(21.0)
     sec.left_margin = sec.right_margin = Cm(2.0); sec.top_margin = Cm(1.8); sec.bottom_margin = Cm(1.8)
-    st = doc.styles["Normal"]; st.font.name = "Calibri"; st.font.size = Pt(11)
-    st.element.rPr.rFonts.set(qn("w:eastAsia"), "Calibri")
+    st = doc.styles["Normal"]; st.font.name = BODY_FONT; st.font.size = Pt(11)
+    st.element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
     st.paragraph_format.space_after = Pt(4)
 
     if has_form:

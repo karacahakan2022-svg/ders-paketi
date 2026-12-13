@@ -73,6 +73,8 @@ class CourseProfile(BaseModel):
     # Belge başına format: "oto" (kurum formatı, yoksa standart YÖK), "standart" ya da "asset:<kimlik>" (hocanın şablonu)
     formats: dict[str, str] = Field(default_factory=dict)
     logo_asset_id: str | None = None
+    # Hazır tema (data/temalar.json): "oto" = kurum rengi, yoksa Klasik. Bilinmeyen anahtar "oto" sayılır.
+    theme: str = "oto"
     # Üretim ayarlarının dersteki varsayılanı; her hafta üretimden önce değiştirilebilir.
     # "oto": hoca seçmezse sistem karar verir (resolve_settings).
     narration: Literal["oto", "sade", "standart", "akademik"] = "oto"     # anlatım

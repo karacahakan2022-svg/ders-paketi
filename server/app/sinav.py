@@ -382,7 +382,9 @@ def _exam_cfg(course: dict, profile: CourseProfile, owner: dict) -> tuple[dict, 
     use_inst = profile.formats.get("sinav", "oto") != "standart"
     eff = formats.effective(profile.institution_id if use_inst else None, profile.faculty_id if use_inst else None,
                             profile.department_id if use_inst else None)
-    accent = ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
+    from . import temalar
+    chosen = temalar.get(profile.theme)
+    accent = chosen["accent"] if chosen else ((eff.get("sunum", {}).get("settings") or {}).get("colors") or {}).get("primary")
     template = (eff.get("sinav", {}).get("settings") or {}).get("template") if use_inst else None
     from .erisilebilirlik import safe_accent
     try:
