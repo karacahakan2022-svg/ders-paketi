@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { ExamDraft, ExamOutput, ExamRow, ExamsInfo } from '../lib/types'
 import { useCourse } from './CourseLayout'
+import { Stepper } from '../components/Stepper'
 
 const NAME = { V: 'Vize', F: 'Final' } as const
-const QUESTIONS = [8, 12, 16, 20, 24, 28, 32, 40]
+const QUESTIONS = [0, 8, 12, 16, 20, 24, 28, 32, 40]
 const LANG_NAME: Record<string, string> = { TR: 'Türkçe', EN: 'İngilizce' }
 const fmtDate = (s: string) => new Date(s).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 const active = (r: ExamRow) => r.job && (r.job.status === 'kuyrukta' || r.job.status === 'calisiyor')
@@ -29,8 +30,9 @@ export function Exams() {
   return (
     <div className="weeks-page">
       <p className="hint">
-        Sorular yalnız hazırladığınız haftaların sunumlarından yazılır. Her soruyu ikinci bir model sunumu görmeden çözer;
+        Sorular yalnız hazırladığınız haftaların sunumlarından yazılır. Çoktan seçmeli her soruyu ikinci bir model sunumu görmeden çözer;
         yanlış ya da kararsız çözülen soru bir kez yeniden yazılır. A ve B kitapçıkları aynı soruları farklı sırada taşır.
+        Yazılı sorular için cevap anahtarında örnek cevap ve puanlama ölçütleri (rubrik) yer alır.
       </p>
       {course.missing.length > 0 && (
         <p className="missing">Üretime başlamak için ders profilinde şu alanlar gerekli: {course.missing.join(', ')}. <Link to="../profil">Ders profiline git</Link></p>
@@ -68,7 +70,7 @@ function ExamItem({ courseId, r, info, open, onToggle, disabled, onStarted }: {
           <span className="wk-state">
             {busy && <span className="running" role="status">{r.job!.status === 'kuyrukta' ? 'Sırada' : `Hazırlanıyor: ${r.job!.step || 'başladı'}`}</span>}
             {!busy && failed && <span className="error">Hazırlanamadı: {r.job!.error}</span>}
-            {!busy && !failed && d && <span className="ok">Sürüm {d.version} hazır, {fmtDate(d.created_at)} · {d.settings.questions} soru · {d.settings.minutes} dakika</span>}
+            {!busy && !failed && d && <span className="ok">Sürüm {d.version} hazır, {fmtDate(d.created_at)} · {[d.settings.questions ? `${d.settings.questions} çoktan seçmeli` : '', d.open_items?.length ? `${d.open_items.length} yazılı` : ''].filter(Boolean).join(' + ')} soru · {d.settings.minutes} dakika</span>}
             {!busy && !failed && !d && <span className="muted">Henüz hazırlanmadı</span>}
           </span>
         </div>
@@ -115,7 +117,7 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
         ))}
       </ul>
       {err && <p className="error">{err}</p>}
-      <details className="review">
+      {total > 0 && <details className="review">
         <summary>
           Kör çözüm: ilk turda {total - firstWrong}/{total} doğru{left > 0 ? `, ${left} soru incelenmeli` : firstWrong > 0 ? ', yeniden yazılan sorular da doğru çözüldü' : ''}
         </summary>
@@ -125,7 +127,8 @@ function ExamFiles({ d, studentLang }: { d: ExamDraft; studentLang: string }) {
         {d.findings.length > 0 ? (
           <><p className="fine">Denetimin kalan notları; soruları kitapçıkta bir kez okuyun:</p><ul className="results">{d.findings.map((x, i) => <li key={i}>{x}</li>)}</ul></>
         ) : <p className="fine">İncelenmesi gereken soru kalmadı. Yine de kitapçığı sınavdan önce bir kez okuyun.</p>}
-      </details>
+      </details>}
+      {total === 0 && d.findings.length > 0 && <details className="review"><summary>{d.findings.length} denetim notu</summary><ul className="results">{d.findings.map((x, i) => <li key={i}>{x}</li>)}</ul></details>}
     </div>
   )
 }
@@ -134,6 +137,8 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
   const base = r.draft?.settings ?? r.defaults
   const [weeks, setWeeks] = useState<number[]>(base.weeks.filter((w) => drafted.includes(w)))
   const [questions, setQuestions] = useState(base.questions)
+  const [openQ, setOpenQ] = useState(base.open_questions ?? 0)
+  const openPts = openQ ? (questions ? Math.min(50, 10 * openQ) : 100) : 0
   const [date, setDate] = useState(base.date || r.defaults.date)
   const [minutes, setMinutes] = useState(base.minutes)
   const [instruction, setInstruction] = useState('')
@@ -145,7 +150,7 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
   async function start() {
     setBusy(true); setErr('')
     try {
-      await api.produceExam(courseId, r.exam, { weeks, questions, date, minutes, instruction })
+      await api.produceExam(courseId, r.exam, { weeks, questions, open_questions: openQ, date, minutes, instruction })
       onStarted()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -164,11 +169,15 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
         <p className="fine">Ders profilinde bu sınava bağlı olup henüz hazırlanmamış haftalar: {notDrafted.join(', ')}. Bu haftalardan soru yazılması için önce sunumlarını hazırlayın.</p>
       )}
       <div className="produce-grid">
-        <label>Soru sayısı
+        <label>Çoktan seçmeli soru
           <select value={questions} onChange={(e) => setQuestions(Number(e.target.value))}>
-            {QUESTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+            {QUESTIONS.map((n) => <option key={n} value={n}>{n === 0 ? 'Yok' : n}</option>)}
           </select>
         </label>
+        <div className="slide-field">
+          <span>Yazılı (açık uçlu) soru</span>
+          <Stepper label="Yazılı soru sayısı" min={0} max={10} value={openQ} onChange={setOpenQ} />
+        </div>
         <label>Süre (dakika)
           <input type="number" min={20} max={180} step={5} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
         </label>
@@ -176,12 +185,17 @@ function ExamPanel({ courseId, r, drafted, onStarted }: { courseId: string; r: E
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
+      <p className="fine">
+        Puanlama: {questions > 0 && `${questions} çoktan seçmeli soru, toplam ${100 - openPts} puan`}{questions > 0 && openQ > 0 && '; '}
+        {openQ > 0 && `${openQ} yazılı soru, toplam ${openPts} puan (her biri için örnek cevap ve puanlama ölçütleri cevap anahtarında)`}
+        {questions + openQ === 0 && 'En az bir soru seçin.'}
+      </p>
       <label className="produce-note">Bu sınav için notunuz (isteğe bağlı)
         <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={2000}
           placeholder="Örnek: Hesap sorusu en az dört olsun; mevzuat sorularında yürürlükteki yönetmelik esas alınsın." />
       </label>
       <div className="actions">
-        <button className="primary" disabled={busy || weeks.length === 0} onClick={start}>{busy ? 'Sıraya alınıyor…' : `${NAME[r.exam]} sınavını hazırla`}</button>
+        <button className="primary" disabled={busy || weeks.length === 0 || questions + openQ === 0} onClick={start}>{busy ? 'Sıraya alınıyor…' : `${NAME[r.exam]} sınavını hazırla`}</button>
         {weeks.length === 0 && <span className="fine">En az bir hafta seçin.</span>}
         {err && <span className="error" role="alert">{err}</span>}
       </div>

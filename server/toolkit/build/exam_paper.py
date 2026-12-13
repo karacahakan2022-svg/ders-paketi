@@ -102,8 +102,25 @@ COVER_ON_KEYS = CFG.get("exam_cover_on_keys", False)
 # Ders Paketi (2026-12-13): soru sayısı, süre ve sınav dilleri ders.json'dan
 DUR = int(CFG.get("exam_minutes", 60))
 EXAM_LANGS = CFG.get("exam_langs", ["tr", "en"])
+# Ders Paketi (2026-12-13): yazılı (açık uçlu) sorular; main() sınava göre doldurur
+OPEN = []          # [{"stem_tr","stem_en","answer_tr","answer_en","rubric":[{"tr","en","points"}],"points","basis","oc","lines"}]
+MC_TOTAL = 100     # çoktan seçmeli soruların toplam puanı (100 - yazılı toplamı)
+def _num(v, tr):
+    t = f"{round(v, 2):g}"
+    return t.replace(".", ",") if tr else t
+def _mix(nq, tr):
+    """Sınavın soru düzeni cümlesi: '20 çoktan seçmeli ve 2 yazılı soru'."""
+    parts = []
+    if nq: parts.append(f"{nq} çoktan seçmeli" if tr else f"{nq} multiple-choice")
+    if OPEN: parts.append(f"{len(OPEN)} yazılı" if tr else f"{len(OPEN)} written")
+    return (" ve " if tr else " and ").join(parts) + (" soru" if tr else " questions")
+def _marking(nq, tr):
+    parts = []
+    if nq: parts.append(f"{nq} × {_pts(nq, tr)}")
+    for o in OPEN: parts.append(_num(o["points"], tr))
+    return " + ".join(parts) + (" = 100 puan" if tr else " = 100 points")
 def _pts(n, tr):
-    v = round(100 / n, 2)
+    v = round(MC_TOTAL / n, 2) if n else 0
     t = (f"{v:g}")
     return t.replace(".", ",") if tr else t
 def _halves(n, width=10):
@@ -119,7 +136,7 @@ def load_items(cfg):
             it = dict(it); it["week"] = wk; it["ordered"] = (wk, i) in cfg["ordered"]
             items.append(it)
     # Ders Paketi (2026-12-13): soru sayısı dersten derse değişir (DİY 402: 20)
-    assert len(items) >= 4, len(items)
+    assert len(items) >= 4 or (not items and OPEN), len(items)
     return items
 
 
@@ -341,6 +358,10 @@ def _fix_widths(table, widths):
 
 def _grading_table(doc, ocs):
     """The form's GRADING table for all questions in one block: Question / Relevant Course Learning Outcome / Points / Grade, Total 100."""
+    nmc = len(ocs)
+    heads = [str(j) for j in range(1, nmc + 1)] + [f"W{k}" for k in range(1, len(OPEN) + 1)]
+    ocs = list(ocs) + [o.get("oc", "").replace("ÖÇ", "LO") for o in OPEN]
+    ptsl = [_pts(nmc, False)] * nmc + [_num(o["points"], False) for o in OPEN]
     n = len(ocs); cols = n + 2
     t = doc.add_table(rows=4, cols=cols); t.alignment = WD_TABLE_ALIGNMENT.CENTER; t.autofit = False
     _tbl_borders(t)
@@ -355,7 +376,7 @@ def _grading_table(doc, ocs):
             elif j == cols - 1:
                 txt, bold, sz = ["Total", "", "100", ""][i], i == 0, 9
             else:
-                txt, bold, sz = [str(j), ocs[j - 1], _pts(n, False), ""][i], i == 0, (7 if i == 1 else 9)
+                txt, bold, sz = [heads[j - 1], ocs[j - 1], ptsl[j - 1], ""][i], i == 0, (7 if i == 1 else 9)
             if txt:
                 r = p.add_run(txt); r.font.size = Pt(sz); r.bold = bold
             if i == 3:
@@ -394,7 +415,9 @@ def fill_form(doc, cfg, booklet, Q, key):
             for i in range(k + 1, len(runs)):
                 runs[i].text = F["date"] if i == k + 1 else ""
         if tx.strip() == "…" and par.style.name == "List Paragraph":
-            _set_runs(par, [f"The examination covers {F['scope']} and has {len(Q)} multiple-choice questions. Each question has one correct answer and carries {_pts(len(Q), False)} points; no points are deducted for wrong answers."])
+            _set_runs(par, [f"The examination covers {F['scope']} and has {_mix(len(Q), False)}." +
+                            (f" Each multiple-choice question has one correct answer and carries {_pts(len(Q), False)} points; no points are deducted for wrong answers." if Q else "") +
+                            (" The points of each written question are printed next to it." if OPEN else "")])
             new = copy.deepcopy(par._p); par._p.addnext(new)
             from docx.text.paragraph import Paragraph
             _set_runs(Paragraph(new, par._parent), ["Write the letter of your answer (A, B, C or D) for each question in the answer grid on page 2; marking is based on the answer grid."])
@@ -405,7 +428,7 @@ def fill_form(doc, cfg, booklet, Q, key):
         lab = row.cells[0].text.strip()
         val = row.cells[1]
         if lab.startswith("Number of questions"):
-            _set_runs(val.paragraphs[0], [":", f" {len(Q)}"])
+            _set_runs(val.paragraphs[0], [":", f" {len(Q) + len(OPEN)}"])
         elif lab.startswith("Time allocated"):
             _set_runs(val.paragraphs[0], [": ", f"{DUR} ", "minutes"])
         elif lab == "Instructor":
@@ -458,19 +481,25 @@ def fill_form_rev01(doc, cfg, booklet, Q, key):
         if lab.startswith("Date"):
             _set_runs(val, [f": {F['date'] or '…../…../20….'}   |   {DUR} minutes"])
         elif lab.startswith("Questions"):
-            _set_runs(val, [f": {n} Questions   |   BOOKLET {booklet}" + ("   |   ANSWER KEY" if key else "")])
+            qtxt = f"{n} Questions" if not OPEN else (f"{n} MC + {len(OPEN)} Written" if n else f"{len(OPEN)} Written Questions")
+            _set_runs(val, [f": {qtxt}   |   BOOKLET {booklet}" + ("   |   ANSWER KEY" if key else "")])
         elif lab.startswith("Instructor"):
             _set_runs(val, [f": {CFG['instructor']}  /  Sig.:"])
     # DÖÇ tablosu: soruları beş gruba böl, her DÖÇ satırına o gruptaki puan toplamı
     clo = doc.tables[1]
-    size = -(-n // 5)
-    groups = [(a, min(a + size - 1, n)) for a in range(1, n + 1, size)][:5]
-    pts = 100 / n
+    maxg = 4 if OPEN else 5          # yazılı sorular varsa son sütun onların
+    size = max(1, -(-n // maxg))
+    groups = [(a, min(a + size - 1, n)) for a in range(1, n + 1, size)][:maxg]
+    wcol = len(groups) if OPEN else None
+    pts = MC_TOTAL / n if n else 0
     def fmt(v):
         return f"{round(v, 2):g}" if v else ""
     hdr = clo.rows[0].cells
     for j in range(5):
-        _set_runs(hdr[2 + j].paragraphs[0], [f"Q{groups[j][0]}–Q{groups[j][1]}" if j < len(groups) else ""])
+        lab = f"Q{groups[j][0]}–Q{groups[j][1]}" if j < len(groups) else ""
+        if j == wcol:
+            lab = "W1" if len(OPEN) == 1 else f"W1–W{len(OPEN)}"
+        _set_runs(hdr[2 + j].paragraphs[0], [lab])
         for extra in hdr[2 + j].paragraphs[1:]:
             _set_runs(extra, [""])
     descs = CFG.get("clo_en") or []
@@ -483,10 +512,16 @@ def fill_form_rev01(doc, cfg, booklet, Q, key):
             v = sum(pts for q in Q[a - 1:b] if re.sub(r"\D", "", q.get("oc", "")) == str(k))
             tot += v
             _set_runs(row[2 + j].paragraphs[0], [fmt(v)])
+        w = sum(o["points"] for o in OPEN if re.sub(r"\D", "", o.get("oc", "")) == str(k))
+        tot += w
+        if wcol is not None:
+            _set_runs(row[2 + wcol].paragraphs[0], [fmt(w)])
         _set_runs(row[8].paragraphs[0], [fmt(tot)])
     prow = clo.rows[6].cells
     for j, (a, b) in enumerate(groups):
         _set_runs(prow[2 + j].paragraphs[0], [fmt(pts * (b - a + 1))])
+    if wcol is not None:
+        _set_runs(prow[2 + wcol].paragraphs[0], [fmt(sum(o["points"] for o in OPEN))])
     # formun örnek soru tabloları, 25 sütunluk ızgara ve "EXAMINATION QUESTIONS" başlığı kalkar
     body = doc.element.body
     for t in doc.tables[3:]:
@@ -545,11 +580,11 @@ def build(items, cfg, booklet, tr, key):
 
     if tr:
         rows = [["Tarih", T["date"], "Süre", f"{DUR} dakika"],
-                ["Kapsam", T["scope"], "Puanlama", f"{len(Q)} × {_pts(len(Q), True)} = 100 puan"],
+                ["Kapsam", T["scope"], "Puanlama", _marking(len(Q), True)],
                 ["Öğretim elemanı", CFG["instructor_short"], "Dersteki ağırlığı", T["weight"]]]
     else:
         rows = [["Date", T["date"], "Duration", f"{DUR} minutes"],
-                ["Scope", T["scope"], "Marking", f"{len(Q)} × {_pts(len(Q), False)} = 100 points"],
+                ["Scope", T["scope"], "Marking", _marking(len(Q), False)],
                 ["Instructor", CFG["instructor_short"], "Weight in the course", T["weight"]]]
     info_table(doc, rows, [Cm(3.2), Cm(5.3), Cm(3.4), Cm(5.1)])
     para(doc, "", after=4)
@@ -565,14 +600,16 @@ def build(items, cfg, booklet, tr, key):
     # ---- instructions
     para(doc, "Sınav yönergesi" if tr else "Instructions", 11, True, NAVY, after=2, before=4)
     if tr:
-        lines = [f"Sınavda {len(Q)} çoktan seçmeli soru vardır. Her sorunun tek bir doğru cevabı vardır ve her soru {_pts(len(Q), True)} puandır. Yanlış cevap puan düşürmez.",
-                 "Cevabınızı her soru için seçtiğiniz harfle (A, B, C ya da D) aşağıdaki cevap tablosuna yazınız. Puanlamada cevap tablosu esas alınır; boş bırakılan ya da birden çok harf yazılan soru sıfır puan alır.",
+        lines = [f"Sınavda {_mix(len(Q), True)} vardır." + (f" Çoktan seçmeli her sorunun tek bir doğru cevabı vardır ve her soru {_pts(len(Q), True)} puandır. Yanlış cevap puan düşürmez." if Q else ""),
+                 *(["Cevabınızı her soru için seçtiğiniz harfle (A, B, C ya da D) aşağıdaki cevap tablosuna yazınız. Puanlamada cevap tablosu esas alınır; boş bırakılan ya da birden çok harf yazılan soru sıfır puan alır."] if Q else []),
+                 *(["Yazılı soruların puanı sorunun yanında yazılıdır. Cevabınızı sorunun altındaki alana yazınız."] if OPEN else []),
                  f"Sorular {T['weeks_txt']} ders sunumlarından hazırlanmıştır. Sorulardaki rakamlar sunumlardaki rakamlardır.",
                  "Programlanamayan hesap makinesi kullanılabilir. Not, kitap ve telefon kullanılamaz; telefonlar kapalı tutulur.",
                  f"Sınav süresi {DUR} dakikadır. İlk 15 dakika ve son 5 dakika içinde salondan çıkılmaz. Soru kitapçığı sınav sonunda cevap tablosuyla birlikte teslim edilir."]
     else:
-        lines = [f"The examination has {len(Q)} multiple-choice questions. Each question has one correct answer and carries {_pts(len(Q), False)} points. Wrong answers do not deduct points.",
-                 "Write the letter you choose (A, B, C or D) for each question in the answer grid below. Marking is based on the answer grid; a question left blank or given more than one letter scores zero.",
+        lines = [f"The examination has {_mix(len(Q), False)}." + (f" Each multiple-choice question has one correct answer and carries {_pts(len(Q), False)} points. Wrong answers do not deduct points." if Q else ""),
+                 *(["Write the letter you choose (A, B, C or D) for each question in the answer grid below. Marking is based on the answer grid; a question left blank or given more than one letter scores zero."] if Q else []),
+                 *(["The points of each written question are printed next to it. Write your answer in the space below the question."] if OPEN else []),
                  f"The questions are taken from the lecture slides of {T['weeks_txt']}. The figures in the questions are the figures the slides give.",
                  "A non-programmable calculator may be used. Notes, books and telephones may not be used; telephones are kept switched off.",
                  f"The examination lasts {DUR} minutes. Leaving the room is not allowed in the first 15 minutes and the last 5 minutes. The question booklet is handed in with the answer grid at the end."]
@@ -599,6 +636,10 @@ def build_rest(doc, items, cfg, booklet, tr, key, Q, T, official, compact=False)
                            "This copy is for the instructor: the correct option is set in bold and marked ✓, and the basis slide is given under each question."), 10, False, GREY, after=6, italic=True)
             p.paragraph_format.page_break_before = True
     # ---- answer grid (student) or key (instructor)
+    if not Q:
+        build_open(doc, tr, key, official)
+        _finish(doc, cfg, booklet, tr, key, T)
+        return
     if not key:
         # karar 221 (10.11.2026): booklet letter right above the student's answer grid, so a photo or a loose
         # page 2 still shows which key applies (the cover with "BOOKLET A/B" is page 1)
@@ -656,6 +697,8 @@ def build_rest(doc, items, cfg, booklet, tr, key, Q, T, official, compact=False)
         else:
             para(doc, "", after=14)
 
+    if OPEN:
+        build_open(doc, tr, key, official, first=False)
     # ---- instructor annex: cross table of the two booklets
     if key:
         p = para(doc, "Kitapçık eşlemesi" if tr else "Booklet mapping", 12, True, NAVY, after=4)
@@ -676,6 +719,43 @@ def build_rest(doc, items, cfg, booklet, tr, key, Q, T, official, compact=False)
                 rr = pp.add_run(txt); rr.font.size = Pt(9.5); rr.bold = (i == 0)
                 if i == 0: shade(c, MAP_SHADE)
                 elif j == 0 and next(q for q in A if q["src"] == i).get("shared"): rr.font.color.rgb = SHARED
+    _finish(doc, cfg, booklet, tr, key, T)
+
+
+def build_open(doc, tr, key, official, first=True):
+    """Ders Paketi (2026-12-13): yazılı sorular; öğrenci nüshasında cevap alanı, cevap anahtarında örnek cevap ve rubrik."""
+    p = para(doc, "Yazılı sorular" if tr else "Written questions", 12, True, NAVY, after=4, before=10)
+    p.paragraph_format.page_break_before = not first or not official
+    for k, o in enumerate(OPEN, 1):
+        p = doc.add_paragraph(); p.paragraph_format.keep_with_next = True; p.paragraph_format.space_after = Pt(4)
+        p.paragraph_format.left_indent = Cm(0.8); p.paragraph_format.first_line_indent = Cm(-0.8)
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        r = p.add_run(f"{'Y' if tr else 'W'}{k}. "); r.bold = True; r.font.size = Pt(11)
+        r = p.add_run(o["stem_tr"] if tr else o["stem_en"]); r.font.size = Pt(11)
+        r = p.add_run(f"  ({_num(o['points'], tr)} {'puan' if tr else 'points'})"); r.bold = True; r.font.size = Pt(10); r.font.color.rgb = NAVY
+        if not key:
+            t = doc.add_table(rows=1, cols=1); t.alignment = WD_TABLE_ALIGNMENT.CENTER
+            c = t.cell(0, 0); set_cell_border(c); c.width = Cm(16.5)
+            trh = t.rows[0]._tr.get_or_add_trPr(); h = OxmlElement("w:trHeight")
+            h.set(qn("w:val"), str(int(Cm(0.75 * int(o.get("lines", 8))).twips))); h.set(qn("w:hRule"), "atLeast"); trh.append(h)
+            para(doc, "", after=10)
+            continue
+        p = para(doc, ("Örnek cevap: " if tr else "Model answer: ") + (o["answer_tr"] if tr else o["answer_en"]), 10, after=4)
+        p.paragraph_format.left_indent = Cm(0.8)
+        rows = [["Ölçüt", "Puan"] if tr else ["Criterion", "Points"]] + [[c["tr"] if tr else c["en"], _num(c["points"], tr)] for c in o["rubric"]]
+        t = doc.add_table(rows=len(rows), cols=2); t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        for i, row in enumerate(rows):
+            for j, txt in enumerate(row):
+                c = t.cell(i, j); set_cell_border(c); c.width = Cm(13.5 if j == 0 else 2.5)
+                pp = c.paragraphs[0]; pp.paragraph_format.space_after = Pt(0)
+                if j: pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                rr = pp.add_run(txt); rr.font.size = Pt(9.5); rr.bold = (i == 0)
+                if i == 0: shade(c, MAP_SHADE)
+        p = para(doc, (f"Dayanak {o.get('basis', '')}" if tr else f"Basis {o.get('basis', '')}"), 8.5, False, GREY, after=12, italic=True)
+        p.paragraph_format.left_indent = Cm(0.8)
+
+
+def _finish(doc, cfg, booklet, tr, key, T):
     footer(doc, (f"{T['foot']} · Kitapçık {booklet}" if tr else f"{T['foot']} · Booklet {booklet}") + ("  ·  " + ("Cevap anahtarı" if tr else "Answer key") if key else "") + "  ·  " + ("Sayfa " if tr else "Page "))
     cp = doc.core_properties
     cp.author = CFG["instructor"]; cp.last_modified_by = CFG["instructor"]; cp.comments = ""; cp.category = ""
@@ -685,8 +765,11 @@ def build_rest(doc, items, cfg, booklet, tr, key, Q, T, official, compact=False)
 
 
 def main():
+    global OPEN, MC_TOTAL
     kind = sys.argv[1] if len(sys.argv) > 1 else "V"
     cfg = EXAMS[kind]
+    OPEN = cfg.get("open", [])
+    MC_TOTAL = 100 - sum(o["points"] for o in OPEN)
     items = load_items(cfg)
     os.makedirs(OUT, exist_ok=True)
     written = []
@@ -699,7 +782,7 @@ def main():
                 doc, Q = build(items, cfg, booklet, tr, key)
                 name = T["file"].format(b=booklet, k=(T["key_sfx"] if key else ""))
                 path = os.path.join(OUT, name); doc.save(path); written.append(path)
-                if not key:
+                if not key and Q:
                     print(f"{name}: " + "".join(q["letter"] for q in Q))
     for p in written:
         print("wrote", os.path.relpath(p, ROOT))

@@ -27,7 +27,8 @@ from .storage import storage
 
 log = logging.getLogger("sinav")
 
-QUESTION_CHOICES = (8, 12, 16, 20, 24, 28, 32, 40)
+QUESTION_CHOICES = (0, 8, 12, 16, 20, 24, 28, 32, 40)   # çoktan seçmeli; 0 = yalnız yazılı
+OPEN_CHOICES = tuple(range(0, 11))                        # yazılı (açık uçlu) soru sayısı
 BANNED = ("hepsi", "hiçbiri", "all of the above", "none of the above")
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -53,6 +54,7 @@ def exam_defaults(profile: CourseProfile, exam: str, drafted: list[int]) -> dict
     return {
         "weeks": sorted(set(weeks)),
         "questions": (a.questions if a and a.questions in QUESTION_CHOICES else 20),
+        "open_questions": 0,
         "date": (a.date if a else "") or "",
         "minutes": 60,
         "weight": (a.weight if a else 0) or 0,
@@ -68,15 +70,23 @@ def final_exam_settings(profile: CourseProfile, exam: str, drafted: list[int], b
         st["questions"] = int(body["questions"])
     if body.get("date") is not None:
         st["date"] = str(body["date"])
+    if body.get("open_questions") is not None:
+        st["open_questions"] = int(body["open_questions"])
+    if body.get("questions") == 0:
+        st["questions"] = 0
     if body.get("minutes"):
         st["minutes"] = int(body["minutes"])
     if st["questions"] not in QUESTION_CHOICES:
-        raise ProduceError("Soru sayısı 8, 12, 16, 20, 24, 28, 32 ya da 40 olmalı.")
+        raise ProduceError("Çoktan seçmeli soru sayısı 0, 8, 12, 16, 20, 24, 28, 32 ya da 40 olmalı.")
+    if st.get("open_questions", 0) not in OPEN_CHOICES:
+        raise ProduceError("Yazılı soru sayısı 0-10 arasında olmalı.")
+    if st["questions"] + st.get("open_questions", 0) == 0:
+        raise ProduceError("Sınavda en az bir soru olmalı.")
     if not 20 <= st["minutes"] <= 180:
         raise ProduceError("Sınav süresi 20-180 dakika olmalı.")
     if not st["weeks"] or any(not 1 <= w <= 16 for w in st["weeks"]):
         raise ProduceError("Sınavın kapsadığı haftaları seçin.")
-    if st["questions"] < len(st["weeks"]):
+    if 0 < st["questions"] < len(st["weeks"]):
         raise ProduceError("Soru sayısı kapsanan hafta sayısından az olamaz.")
     if st["date"]:
         try:
@@ -240,6 +250,80 @@ def blind_solve(items: list[dict], lang: str, slides: dict[str, str], usage: llm
     return flagged
 
 
+# --- Yazılı sorular -----------------------------------------------------------------------
+
+def open_points(n_mc: int, n_open: int) -> list[float]:
+    """Yazılı soruların puanı: yalnız yazılı sınavda 100 eşit bölünür; karma sınavda soru başına 10, toplam en çok 50."""
+    if not n_open:
+        return []
+    total = 100.0 if n_mc == 0 else float(min(50, 10 * n_open))
+    each = round(total / n_open, 1)
+    pts = [each] * n_open
+    pts[-1] = round(total - each * (n_open - 1), 1)
+    return pts
+
+
+def normalize_open(item: dict, langs: list[str], points: float) -> dict:
+    it = dict(item)
+    it["week"] = str(it.get("week", "")).zfill(2)
+    it["basis"] = it.get("basis") or f"W{it['week']}"
+    src = langs[0]
+    other = "en" if src == "tr" else "tr"
+    for f in ("stem", "answer", "key_terms"):
+        if not it.get(f"{f}_{src}") and it.get(f"{f}_{other}"):
+            it[f"{f}_{src}"] = it[f"{f}_{other}"]
+        if not it.get(f"{f}_{other}"):
+            it[f"{f}_{other}"] = it.get(f"{f}_{src}") or ""
+    rub = [r for r in (it.get("rubric") or []) if isinstance(r, dict) and (r.get("tr") or r.get("en"))][:5]
+    if not rub:
+        rub = [{"tr": "Cevap örnek cevaptaki kural ve olgulara uyar.", "en": "The answer matches the rules and facts of the model answer.", "weight": 100}]
+    wsum = sum(max(0.0, float(r.get("weight") or 0)) for r in rub) or len(rub)
+    out, left = [], points
+    for k, r in enumerate(rub):
+        w = max(0.0, float(r.get("weight") or 0)) or 1.0
+        v = round(points * w / wsum * 2) / 2 if k < len(rub) - 1 else round(left, 1)
+        left -= v
+        out.append({"tr": r.get("tr") or r.get("en"), "en": r.get("en") or r.get("tr"), "points": v})
+    it["rubric"] = out
+    it["points"] = points
+    try:
+        it["lines"] = max(4, min(14, int(it.get("lines") or 8)))
+    except (TypeError, ValueError):
+        it["lines"] = 8
+    it["oc"] = it.get("oc") or "ÖÇ1"
+    return it
+
+
+def open_problems(it: dict, langs: list[str], slide_md: dict[str, str]) -> list[str]:
+    out = []
+    for l in langs:
+        if not (it.get(f"stem_{l}") or "").strip():
+            out.append(f"{l}: kök boş")
+        if len((it.get(f"answer_{l}") or "").split()) < 15:
+            out.append(f"{l}: örnek cevap çok kısa")
+    if len(it.get("rubric") or []) < 2:
+        out.append("rubrikte en az iki ölçüt olmalı")
+    if it["week"] not in slide_md:
+        out.append("soru kapsanmayan bir haftaya dayanıyor")
+    return out
+
+
+def write_open(course: dict, profile: CourseProfile, st: dict, langs: list[str], slides: dict[str, str],
+               instruction: str, avoid: list[str], usage: llm.Usage) -> list[dict]:
+    n = st.get("open_questions", 0)
+    if not n:
+        return []
+    weeks = [f"{w:02d}" for w in st["weeks"]]
+    plan = sp.distribute(weeks[-n:] if n < len(weeks) else weeks, n)
+    raw = parse_json_list(llm.write(sp.OPEN_WRITER, sp.build_open_writer(course, profile.model_dump(), plan, langs, slides, instruction, avoid),
+                                    usage, "exam_open"))
+    pts = open_points(st["questions"], n)
+    items = [x for x in raw if str(x.get("week", "")).zfill(2) in slides][:n]
+    if len(items) < n:
+        raise ProduceError(f"Model {n} yerine {len(items)} yazılı soru yazdı; yeniden deneyin.")
+    return [normalize_open(x, langs, pts[k]) for k, x in enumerate(items)]
+
+
 # --- Ana iş ------------------------------------------------------------------------------
 
 def latest_week_md(course_id: str, weeks: list[int], lang: str) -> dict[str, str]:
@@ -291,7 +375,23 @@ def produce(job: dict, step) -> dict:
     usage = llm.Usage()
 
     step("Sorular yazılıyor")
-    plan = sp.distribute([f"{w:02d}" for w in st["weeks"]], st["questions"])
+    plan = sp.distribute([f"{w:02d}" for w in st["weeks"]], st["questions"]) if st["questions"] else {}
+    items: list[dict] = []
+    first_blind: dict = {}
+    blind: dict = {}
+    findings: list[str] = []
+    if plan:
+        items, first_blind, blind, findings = _write_mc(course, profile, st, exam, plan, langs, student, slides, instruction, usage, step)
+    opens: list[dict] = []
+    if st.get("open_questions"):
+        step("Yazılı sorular yazılıyor")
+        opens = write_open(course, profile, st, langs, slides, instruction, [it[f"stem_{langs[0]}"][:160] for it in items], usage)
+        findings += [f"Yazılı soru {k + 1} ({o['basis']}): {'; '.join(p)}" for k, o in enumerate(opens) if (p := open_problems(o, langs, slides))]
+    return _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind, findings, langs, student, slides,
+                     instruction, usage, step, cfg, prefix, template, job)
+
+
+def _write_mc(course, profile, st, exam, plan, langs, student, slides, instruction, usage, step):
     raw = parse_json_list(llm.write(sp.WRITER, sp.build_writer(course, profile.model_dump(), plan, langs, slides, instruction), usage, "exam"))
     items = [normalize(x, langs) for x in raw]
     # haftalara göre sırala ve dağılıma uydur
@@ -336,11 +436,16 @@ def produce(job: dict, step) -> dict:
         probs = {i: item_problems(it, langs, slides) for i, it in enumerate(items)}
     findings = [f"Soru {i + 1} ({items[i]['basis']}): {v}" for i, v in sorted(blind.items())]
     findings += [f"Soru {i + 1} ({items[i]['basis']}): {'; '.join(p)}" for i, p in sorted(probs.items()) if p]
+    return items, first_blind, blind, findings
 
+
+def _assemble(course, profile, owner, st, exam, items, opens, first_blind, blind, findings, langs, student, slides,
+              instruction, usage, step, cfg, prefix, template, job):
     step("Kitapçıklar hazırlanıyor")
     ws = Workspace({**cfg})
     try:
-        exams = {exam: exam_config(course, profile, exam, st, items, prefix)}
+        exams = {exam: {**exam_config(course, profile, exam, st, items, prefix),
+                        "open": [{k: v for k, v in o.items() if k != "week"} for o in opens]}}
         cfg2 = {**cfg, "exams": exams, "exam_langs": langs, "exam_cover_langs": [student], "exam_cover_on_keys": False,
                 "exam_minutes": st["minutes"],
                 "clo_en": [o.en or o.tr for o in profile.learning_outcomes],
@@ -358,7 +463,7 @@ def produce(job: dict, step) -> dict:
         (ws.dir / "ders.json").write_text(json.dumps(cfg2, ensure_ascii=False, indent=1), encoding="utf-8")
         items_dir = ws.dir / "src" / "exam" / "items"
         items_dir.mkdir(parents=True, exist_ok=True)
-        for wk in plan:
+        for wk in [f"{w:02d}" for w in st["weeks"]]:
             lst = [{k: v for k, v in it.items() if k not in ("week", "basis")} for it in items if it["week"] == wk]
             (items_dir / f"W{wk}.json").write_text(json.dumps({"week": wk, exam: lst}, ensure_ascii=False, indent=1), encoding="utf-8")
         ws.run("build/exam_paper.py", exam, timeout=600)
@@ -370,14 +475,14 @@ def produce(job: dict, step) -> dict:
 
         step("PDF ve dosyalar kaydediliyor")
         row = db.execute(
-            """insert into public.exam_drafts(course_id, owner_id, exam, version, settings, instruction, items, blind, findings, usage, job_id)
+            """insert into public.exam_drafts(course_id, owner_id, exam, version, settings, instruction, items, blind, findings, usage, job_id, open_items)
                values (%s,%s,%s,(select coalesce(max(version),0)+1 from public.exam_drafts where course_id=%s and exam=%s),
-                       %s,%s,%s,%s,%s,%s,%s) returning id::text, version""",
+                       %s,%s,%s,%s,%s,%s,%s,%s) returning id::text, version""",
             (course["id"], course["owner_id"], exam, course["id"], exam,
              Jsonb({**st, "langs": langs, "student_lang": student}), instruction, Jsonb(items),
              Jsonb({"first": {str(k): v for k, v in first_blind.items()}, "remaining": {str(k): v for k, v in blind.items()},
                     "checked": len(items)}),
-             Jsonb(findings), Jsonb(usage.as_dict()), job["id"]),
+             Jsonb(findings), Jsonb(usage.as_dict()), job["id"], Jsonb(opens)),
         )
         assert row
         version = row["version"]
@@ -400,8 +505,10 @@ def produce(job: dict, step) -> dict:
                 )
                 outs.append(o)
         name = "Vize" if exam == "V" else "Final"
-        summary = (f"{name} sürüm {version}: {len(items)} soru, {_range_txt(st['weeks'], True)}; kör çözüm "
-                   f"{len(items) - len(first_blind)}/{len(items)} doğru" + (f", {len(blind)} soru incelenmeli" if blind else ""))
+        mix = " + ".join(filter(None, [f"{len(items)} çoktan seçmeli" if items else "", f"{len(opens)} yazılı" if opens else ""]))
+        summary = (f"{name} sürüm {version}: {mix} soru, {_range_txt(st['weeks'], True)}"
+                   + (f"; kör çözüm {len(items) - len(first_blind)}/{len(items)} doğru" if items else "")
+                   + (f", {len(blind)} soru incelenmeli" if blind else ""))
         db.execute(
             "insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
             (course["id"], course["owner_id"], instruction or f"{name} sınavını hazırla", summary,

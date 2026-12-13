@@ -90,6 +90,8 @@ def _fake(task: str, user: str) -> str:
     week = int(re.search(r"HAFTA_NO:\s*(\d+)", user).group(1)) if re.search(r"HAFTA_NO:\s*(\d+)", user) else 1
     if task == "exam_fix":
         return "[]"
+    if task == "exam_open":
+        return _fake_open(user)
     if task.startswith("exam"):
         return _fake_exam(user)
     if task == "blind":
@@ -120,4 +122,24 @@ def _fake_exam(user: str) -> str:
             it["basis"] = f"W{wk}/{i + 1}"
             it["numeric"] = False
             out.append(it)
+    return json.dumps(out, ensure_ascii=False)
+
+
+def _fake_open(user: str) -> str:
+    """Sahte yazılı sorular: istenen hafta ve sayıda."""
+    import json
+    plan = json.loads(re.search(r"YAZILI_DAĞILIM_JSON: (\{.*\})", user).group(1))
+    out = []
+    for wk, n in plan.items():
+        for i in range(n):
+            out.append({
+                "week": wk, "basis": f"W{wk}/{i + 3}", "oc": "ÖÇ2", "lines": 8, "key_terms_tr": "bakım; bütçe",
+                "stem_tr": "Yatın yıllık bütçesindeki iki ana kalemi adlandırınız ve 35 metrelik bir motoryat için mürettebat payını hesaplayıp yorumlayınız.",
+                "answer_tr": "Yıllık bütçe işletme gideri ve refit rezervinden oluşur. İşletme gideri yılda 1.000.000 euro olan 35 metrelik motoryatta mürettebat payı yaklaşık yüzde 40'tır, yani 400.000 euro. Bu pay bütçenin en büyük kalemidir ve mürettebat sayısı bayrağın emniyetli personel belgesine bağlı olduğu için yat sahibi bu kalemi kolayca küçültemez.",
+                "stem_en": "Name the two main components of a yacht's annual budget and calculate and interpret the crew share for a 35-metre motor yacht.",
+                "answer_en": "The annual budget consists of operating costs and the refit reserve. For a 35-metre motor yacht with operating costs of 1,000,000 euros a year, the crew share is about 40 percent, that is 400,000 euros. It is the largest item, and because crew numbers follow the flag's safe manning document the owner cannot easily reduce it.",
+                "rubric": [{"tr": "İki bütçe kalemini doğru adlandırır", "en": "Names the two budget components correctly", "weight": 30},
+                           {"tr": "Mürettebat payını doğru tabanla hesaplar", "en": "Calculates the crew share on the correct base", "weight": 40},
+                           {"tr": "Sonucu emniyetli personel kuralıyla yorumlar", "en": "Interprets the result with the safe manning rule", "weight": 30}],
+            })
     return json.dumps(out, ensure_ascii=False)

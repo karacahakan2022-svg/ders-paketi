@@ -38,7 +38,7 @@ SETTING_CHOICES = {
     "narration": {"sade", "standart", "akademik"},
     "treatment": {"ozet", "dengeli", "derin"},
     "density": {"az", "orta", "cok"},
-    "slides_per_week": {6, 10, 12, 20, 24},
+    "slides_per_week": set(range(4, 41)),   # hazır seçenekler 6/10/12/20/24; hoca 4-40 arası serbest girebilir
     "refs_placement": {"gizli", "sayfa_alti", "son_sayfa"},
 }
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]

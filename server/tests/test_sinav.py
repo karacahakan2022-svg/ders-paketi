@@ -2,6 +2,8 @@
 import os
 import zipfile
 
+import pytest
+
 import docx
 
 from app import worker
@@ -78,4 +80,41 @@ def test_exam_flow(client):
     with zipfile.ZipFile(path) as z:
         assert "Dr. Deneme Hoca" in z.read("docProps/core.xml").decode()
     dec = client.get(f"/api/courses/{cid}/decisions", headers=h("tok-pr")).json()
-    assert any(x["summary"].startswith("Vize sürüm 1: 8 soru") for x in dec)
+    assert any(x["summary"].startswith("Vize sürüm 1: 8 çoktan seçmeli soru") for x in dec)
+
+    # yazılı sorular: karma (8 + 2) ve yalnız yazılı (0 + 3)
+    def _doc_text(fname):
+        p = max((os.path.join(dp, f) for dp, _, fs in os.walk("/tmp/dp-test-storage") for f in fs if f == fname and "sinavlar" in dp),
+                key=os.path.getmtime)
+        d_ = docx.Document(p)
+        return "\n".join(x.text for x in d_.paragraphs) + "\n" + "\n".join(c.text for t in d_.tables for r in t.rows for c in r.cells)
+
+    assert client.post(f"/api/courses/{cid}/exams/F/produce", json={"questions": 0, "open_questions": 0}, headers=h("tok-pr")).status_code == 422
+    assert client.post(f"/api/courses/{cid}/exams/F/produce", json={"open_questions": 11}, headers=h("tok-pr")).status_code == 422
+    r = client.post(f"/api/courses/{cid}/exams/F/produce", json={"questions": 8, "open_questions": 2}, headers=h("tok-pr"))
+    assert r.status_code == 201, r.text
+    _drain()
+    f = client.get(f"/api/courses/{cid}/exams", headers=h("tok-pr")).json()["exams"][1]
+    assert f["job"]["status"] == "bitti", f["job"]
+    assert len(f["draft"]["open_items"]) == 2 and [o["points"] for o in f["draft"]["open_items"]] == [10.0, 10.0]
+    key = _doc_text("LOJ400_Final_Booklet_A_EN_Answer_Key.docx")
+    assert "Written questions" in key and "Model answer:" in key and "Criterion" in key
+    stu = _doc_text("LOJ400_Final_Booklet_A_EN.docx")
+    assert "8 MC + 2 Written" in stu and "Model answer" not in stu
+    r = client.post(f"/api/courses/{cid}/exams/F/produce", json={"questions": 0, "open_questions": 3}, headers=h("tok-pr"))
+    assert r.status_code == 201, r.text
+    _drain()
+    f = client.get(f"/api/courses/{cid}/exams", headers=h("tok-pr")).json()["exams"][1]
+    assert f["job"]["status"] == "bitti", f["job"]
+    assert f["draft"]["version"] == 2 and sum(o["points"] for o in f["draft"]["open_items"]) == 100
+    tr_key = _doc_text("LOJ400_Final_Kitapcik_A_v2_TR_Cevapli.docx")
+    assert "Yazılı sorular" in tr_key and "Örnek cevap:" in tr_key and "Cevap tablosu" not in tr_key
+
+
+def test_free_slide_count():
+    from app.hafta import final_settings, ProduceError
+    from app.profile import CourseProfile
+    assert final_settings(CourseProfile(), "X", {"slides_per_week": "15"})["slides_per_week"] == 15
+    assert CourseProfile(slides_per_week=33).slides_per_week == 33
+    with pytest.raises(ProduceError):
+        final_settings(CourseProfile(), "X", {"slides_per_week": 41})

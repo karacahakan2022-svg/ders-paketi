@@ -43,6 +43,8 @@ export const LANGS = [
   { v: 'TR-EN' as const, label: 'TR-EN iki dilli', text: 'Her slaytın Türkçesi ve İngilizcesi art arda; iki ayrı anlatım notu.' },
 ]
 export const SLIDES = ['oto', 6, 10, 12, 20, 24] as const
+export const SLIDE_MIN = 4
+export const SLIDE_MAX = 40
 
 export const LABEL: Record<string, string> = {
   sade: 'Sade', standart: 'Standart', akademik: 'Akademik', ozet: 'Özet', dengeli: 'Dengeli', derin: 'Derin',

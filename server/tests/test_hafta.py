@@ -32,7 +32,7 @@ def test_settings_and_prefix():
     assert st["slides_per_week"] == 12 and st["narration"] == "sade" and st["density"] == "orta"
     assert st["language_layout"] == "TR-EN"
     with pytest.raises(ProduceError):
-        final_settings(p, "", {"slides_per_week": 7})
+        final_settings(p, "", {"slides_per_week": 3})
     assert file_prefix("İŞL 301") == "ISL301"
 
 
