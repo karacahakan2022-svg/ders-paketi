@@ -11,6 +11,7 @@ const TABS = [
   { to: 'kaynaklar', label: 'Kaynaklar' },
   { to: 'haftalar', label: 'Haftalar' },
   { to: 'sinavlar', label: 'Sınavlar' },
+  { to: 'odevler', label: 'Proje ve ödev' },
   { to: 'syllabus', label: 'Syllabus' },
   { to: 'gunluk', label: 'Karar günlüğü' },
 ]

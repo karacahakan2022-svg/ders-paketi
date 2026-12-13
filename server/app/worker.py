@@ -77,6 +77,13 @@ def _quiz(job: dict, p: Progress) -> dict:
     return quiz.produce(job, p.step)
 
 
+@handler("odev")
+def _odev(job: dict, p: Progress) -> dict:
+    """Yapay zekâya dayanıklı proje ya da ödev."""
+    from . import odev
+    return odev.produce(job, p.step)
+
+
 def claim() -> dict | None:
     with db.conn() as c:
         # Takılı kalan işleri (işçi çöktüyse) yeniden kuyruğa al ya da hataya düşür.
