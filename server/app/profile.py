@@ -66,9 +66,11 @@ class CourseProfile(BaseModel):
     textbook: str = ""
     references: str = ""
     style_notes: str = ""               # hocanın üslup tercihleri, reddettiği kalıplar
-    # Hocanın seçimi: anlatımın sadeliği, konunun işlenişi ve bilgi yoğunluğu
-    simplicity: Literal["sade", "dengeli", "ayrintili"] = "dengeli"
-    slides_per_week: int = Field(default=12, ge=6, le=30)   # içerik sayfası sayısı (kapak ve kaynakça hariç)
+    # Üretim ayarlarının dersteki varsayılanı; her hafta üretimden önce değiştirilebilir.
+    narration: Literal["sade", "standart", "akademik"] = "standart"     # anlatım
+    treatment: Literal["ozet", "dengeli", "derin"] = "dengeli"          # konu işleme
+    density: Literal["az", "orta", "cok"] = "orta"                     # bilgi içeriği
+    slides_per_week: int = Field(default=10, ge=6, le=15)              # içerik sayfası sayısı (kapak ve kaynakça hariç)
 
 
 # Üretime başlamadan dolu olması gereken alanlar (ürün tanımı: "eksik alanı sorar, tahmin etmez").

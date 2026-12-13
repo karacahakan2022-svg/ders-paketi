@@ -12,15 +12,36 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 const SECTIONS = [
   ['kunye', 'Künye'], ['dil', 'Dil ve takvim'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
-  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Anlatım ve uzunluk'], ['uslup', 'Üslup'],
+  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['uslup', 'Üslup'],
 ] as const
 
 type Head = { code: string; name_tr: string; name_en: string; term: string }
 
-const SIMPLICITY = [
-  { v: 'sade' as const, label: 'Sade', text: 'Kısa cümleler, sayfa başına bir fikir, az rakam. Konuyu ilk kez gören öğrenci için.' },
-  { v: 'dengeli' as const, label: 'Dengeli', text: 'Ders kitabı düzeyi: kural, kaynaklı rakam ve sonuç. Çoğu lisans dersi için.' },
-  { v: 'ayrintili' as const, label: 'Ayrıntılı', text: 'Daha çok veri, mevzuat ve vaka; sayfa başına iki-üç konu. İleri lisans ve lisansüstü için.' },
+const SETTINGS = [
+  {
+    key: 'narration' as const, legend: 'Anlatım', def: 'standart',
+    options: [
+      { v: 'sade', label: 'Sade', text: 'Kısa cümleler, günlük terimlerle açıklama. Konuyu ilk kez gören öğrenci için.' },
+      { v: 'standart', label: 'Standart', text: 'Ders kitabı dili; terimler ilk geçtiği yerde açılır.' },
+      { v: 'akademik', label: 'Akademik', text: 'Alan terminolojisi ve kaynak atıflarıyla akademik düzyazı.' },
+    ],
+  },
+  {
+    key: 'treatment' as const, legend: 'Konu işleme', def: 'dengeli',
+    options: [
+      { v: 'ozet', label: 'Özet', text: 'Her konunun ana kuralı ve sonucu.' },
+      { v: 'dengeli', label: 'Dengeli', text: 'Kural, nedeni ve bir örnek.' },
+      { v: 'derin', label: 'Derin', text: 'Mekanizma, istisnalar, vaka ve tartışma.' },
+    ],
+  },
+  {
+    key: 'density' as const, legend: 'Bilgi içeriği', def: 'orta',
+    options: [
+      { v: 'az', label: 'Az', text: 'Sayfa başına bir fikir, az rakam.' },
+      { v: 'orta', label: 'Orta', text: 'Sayfa başına iki konu, kaynaklı rakamlar.' },
+      { v: 'cok', label: 'Çok', text: 'Daha çok veri, tablo ve mevzuat ayrıntısı.' },
+    ],
+  },
 ]
 
 export function ProfileForm() {
@@ -213,23 +234,28 @@ export function ProfileForm() {
           <Field label="Diğer kaynaklar"><textarea rows={4} value={p.references} onChange={(e) => set('references', e.target.value)} /></Field>
         </Section>
 
-        <Section id="anlatim" title="Anlatım ve uzunluk" hint="Haftalık sunumlar, anlatım notları ve özetler bu seçimlere göre yazılır. Sonradan değiştirirseniz yeni üretimlerde geçerli olur.">
-          <fieldset className="choice">
-            <legend>Sadelik</legend>
-            {SIMPLICITY.map((o) => (
-              <label key={o.v} className={(p.simplicity ?? 'dengeli') === o.v ? 'on' : ''}>
-                <input type="radio" name="simplicity" checked={(p.simplicity ?? 'dengeli') === o.v} onChange={() => set('simplicity', o.v)} />
-                <strong>{o.label}</strong>
-                <span>{o.text}</span>
-              </label>
-            ))}
-          </fieldset>
+        <Section id="anlatim" title="Üretim ayarları" hint="Dersin varsayılan üretim ayarları. Her haftayı üretmeden önce Haftalar sekmesindeki Üretim ayarları ekranından o haftaya özel değiştirebilirsiniz.">
+          {SETTINGS.map((g) => (
+            <fieldset className="choice" key={g.key}>
+              <legend>{g.legend}</legend>
+              {g.options.map((o) => {
+                const cur = (p[g.key] as string | undefined) ?? g.def
+                return (
+                  <label key={o.v} className={cur === o.v ? 'on' : ''}>
+                    <input type="radio" name={g.key} checked={cur === o.v} onChange={() => set(g.key, o.v as never)} />
+                    <strong>{o.label}</strong>
+                    <span>{o.text}</span>
+                  </label>
+                )
+              })}
+            </fieldset>
+          ))}
           <div className="row">
-            <Field label="Haftalık içerik sayfası (slayt) sayısı" className="w-num">
-              <Num value={p.slides_per_week ?? 12} onChange={(v) => set('slides_per_week', Math.min(30, Math.max(6, v ?? 12)))} />
+            <Field label="Haftalık slayt sayısı" className="w-num">
+              <Num value={p.slides_per_week ?? 10} onChange={(v) => set('slides_per_week', Math.min(15, Math.max(6, v ?? 10)))} />
             </Field>
           </div>
-          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. 6 ile 30 arasında seçin.</p>
+          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. 6 ile 15 arasında seçin.</p>
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">

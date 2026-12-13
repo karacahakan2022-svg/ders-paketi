@@ -54,7 +54,9 @@ export type Profile = {
   textbook: string
   references: string
   style_notes: string
-  simplicity?: 'sade' | 'dengeli' | 'ayrintili'
+  narration?: 'sade' | 'standart' | 'akademik'
+  treatment?: 'ozet' | 'dengeli' | 'derin'
+  density?: 'az' | 'orta' | 'cok'
   slides_per_week?: number
 }
 
