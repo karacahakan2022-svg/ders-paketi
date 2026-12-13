@@ -124,6 +124,17 @@ Tablolar `referrals`, `week_shares`, `app_users.invite_code` (migration 0015).
 profile uydurur. Sonuç `jobs.result.suggestion`; profile yazılmaz, hoca formda alan alan seçip işler ve kaydeder.
 Uç noktalar: `GET/POST /api/courses/{id}/profile/suggest`.
 
+## Haftanın kaynakları ve yüzdeleri
+
+Hazırla panelinde "Bu haftanın kaynakları" listesi (`app/kaynak_plani.py`, `web/src/components/WeekSources.tsx`):
+
+- Haftaya bağlı ya da bütün haftalara açık her hazır kaynak (kitap, makale, tez, söyleşi, rapor, mevzuat, eski sunum, diğer) varsayılan olarak seçili gelir. Bilgi paketi ve eski syllabus listede yoktur; onlar dersin çerçevesidir.
+- Varsayılan yüzde: kaynağın ağırlığı = (haftaya bağlıysa 2, değilse 1) × (1 + konuyla eşleşen parça sayısı/10, en çok 3 kat). Yüzdeler 5'in katı, toplam 100 (kaynak sayısı 20'yi aşarsa 1'in katı).
+- Hoca işareti kaldırırsa kaynak aramaya girmez. Yüzdeyi değiştirdiği kaynak "sabit" olur; kalan pay seçili ve sabit olmayan kaynaklara ağırlıklarıyla dağılır. "Otomatik seçime dön" planı siler.
+- Plan `week_source_plan` tablosunda haftaya bağlı tutulur (migration 0016), sonraki sürümlerde de geçerlidir. Uçlar: `GET/PUT/DELETE /api/courses/{id}/weeks/{w}/sources`. Hatalar: "En az bir kaynak seçili olmalı.", "Kaynak oranlarının toplamı 100 olmalı." (422).
+- Üretimde `rag.search(..., shares=)` bütçeyi (60.000 karakter) yüzdelere böler: önce konuyla eşleşen parçalar, pay dolmazsa kaynağın baştan parçaları; bir kaynak payını dolduramazsa artan bütçe öteki kaynaklara geçer. İndeksi bitmemiş kaynakta eski yol payı kadar keser.
+- Gerçekleşen pay `week_drafts.source_mix` alanında ([{source_id, filename, kind, planned, used}]); hafta satırında "Kaynak kullanımı" olarak görünür, plandan 5 puandan çok saparsa plan yüzdesi yanında yazılır.
+
 ## Erişilebilir çıktılar
 
 Bütün PDF'ler (sunum, anlatım notu, sınav, quiz, ödev) `Workspace.soffice_pdf` üzerinden üretilir ve `app/erisilebilirlik.py` şu adımları uygular:

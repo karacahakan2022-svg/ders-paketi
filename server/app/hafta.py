@@ -18,7 +18,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from . import db, formats, llm, olgular, prompts
+from . import db, formats, kaynak_plani, llm, olgular, prompts
 from .config import TOOLKIT_DIR
 from .profile import CourseProfile, resolve_settings
 from .storage import storage
@@ -210,11 +210,17 @@ def to_verify(data: dict | None) -> list[str]:
 
 # --- Kaynaklar ----------------------------------------------------------------------
 
-def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, list[str]]:
+def week_topic(profile: CourseProfile, week: int) -> str:
+    wp = next((w for w in profile.weeks if w.week == week), None)
+    return " ".join(x for x in [wp.topic_tr if wp else "", wp.topic_en if wp else ""] if x)
+
+
+def gather_sources(course_id: str, week: int, topic: str = "", shares: dict[str, int] | None = None) -> tuple[str, list[str]]:
     """Haftanın kaynak metni. İndekslenmiş kaynaklardan yalnız konuya uyan parçalar gelir
-    (rag.search); indeksi henüz bitmemiş kaynaklar eski yolla, başından kesilerek eklenir."""
+    (rag.search); indeksi henüz bitmemiş kaynaklar eski yolla, başından kesilerek eklenir.
+    shares (kaynak_plani): yalnız seçili kaynaklar girer, her birinin metin payı yüzdesi kadardır."""
     from . import rag
-    found, used_rag, indexed = rag.search(course_id, week, topic)
+    found, used_rag, indexed = rag.search(course_id, week, topic, shares=shares)
     rows = db.fetchall(
         """select id::text, filename, kind, note, text_path, weeks from public.sources
            where course_id=%s and status='hazir' and text_path is not null
@@ -226,7 +232,7 @@ def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, lis
     used: list[str] = list(used_rag)
     budget = SOURCE_BUDGET - len(found)
     for r in rows:
-        if r["id"] in indexed:
+        if r["id"] in indexed or (shares is not None and r["id"] not in shares):
             continue
         if budget <= 2000:
             break
@@ -236,7 +242,8 @@ def gather_sources(course_id: str, week: int, topic: str = "") -> tuple[str, lis
             log.warning("kaynak metni okunamadı: %s", r["filename"])
             continue
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
-        cut = text[: min(PER_SOURCE, budget)]
+        cap = PER_SOURCE if shares is None else max(4000, SOURCE_BUDGET * shares[r["id"]] // 100)
+        cut = text[: min(cap, budget)]
         head = f"=== KAYNAK: {r['filename']} (tür: {r['kind']}" + (f"; not: {r['note']}" if r["note"] else "") + ") ==="
         parts.append(head + "\n" + cut + ("\n[… kaynağın devamı sığmadı]" if len(cut) < len(text) else ""))
         used.append(r["filename"])
@@ -297,7 +304,10 @@ def produce(job: dict, step) -> dict:
         step("Kaynaklar okunuyor")
         wp = next((w for w in profile.weeks if w.week == week), None)
         topic = " ".join(x for x in [wp.topic_tr if wp else "", wp.topic_en if wp else "", instruction] if x)
-        sources, used_sources = gather_sources(course["id"], week, topic)
+        plan = kaynak_plani.get_plan(course["id"], week, week_topic(profile, week))
+        shares = {i["source_id"]: i["share"] for i in plan["items"] if i["included"]} if plan["items"] else None
+        sources, used_sources = gather_sources(course["id"], week, topic, shares)
+        mix = kaynak_plani.mix(sources, plan["items"])
 
         md: dict[str, str] = {}
         if "tr" in langs:
@@ -362,12 +372,12 @@ def produce(job: dict, step) -> dict:
         verify = to_verify(data.get(first))
         row = db.execute(
             """insert into public.week_drafts(course_id, owner_id, week, version, language_layout, settings, instruction,
-                                              md_tr, md_en, findings, to_verify, usage, job_id)
+                                              md_tr, md_en, findings, to_verify, usage, job_id, source_mix)
                values (%s,%s,%s,(select coalesce(max(version),0)+1 from public.week_drafts where course_id=%s and week=%s),
-                       %s,%s,%s,%s,%s,%s,%s,%s,%s)
+                       %s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                returning id::text, version""",
             (course["id"], course["owner_id"], week, course["id"], week, layout, Jsonb(st), instruction,
-             md.get("tr"), md.get("en"), Jsonb([f for _, f in findings]), Jsonb(verify), Jsonb(usage.as_dict()), job["id"]),
+             md.get("tr"), md.get("en"), Jsonb([f for _, f in findings]), Jsonb(verify), Jsonb(usage.as_dict()), job["id"], Jsonb(mix)),
         )
         assert row
         version = row["version"]
@@ -401,7 +411,7 @@ def produce(job: dict, step) -> dict:
              Jsonb([o["filename"] for o in outs]), job["id"]),
         )
         return {"week": week, "draft_id": row["id"], "version": version, "pages": pages, "settings": st,
-                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "facts": fsum,
+                "findings": [f for _, f in findings], "to_verify": verify, "sources": used_sources, "videos": videos_used, "facts": fsum, "source_mix": mix,
                 "a11y": ws.a11y_report(contrast or None), "outputs": outs, "usage": usage.as_dict()}
     finally:
         ws.close()

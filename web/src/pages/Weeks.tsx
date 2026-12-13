@@ -8,6 +8,7 @@ import { WeekVideos } from '../components/WeekVideos'
 import { WeekFacts } from '../components/WeekFacts'
 import { WeekQuiz } from '../components/WeekQuiz'
 import { WeekShare } from '../components/WeekShare'
+import { SourceMixLine, WeekSources } from '../components/WeekSources'
 import type { OutputFile, Settings, WeekDraft, WeekRow } from '../lib/types'
 import { useCourse } from './CourseLayout'
 
@@ -83,6 +84,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
         </div>
       </div>
       {d && !busy && (d.to_verify.length > 0 || d.findings.length > 0) && <Review d={d} />}
+      {d && !busy && d.source_mix && <SourceMixLine mix={d.source_mix} />}
       {d && !busy && d.facts && d.facts.total > 0 && <WeekFacts courseId={courseId} week={r.week} counts={d.facts} version={d.version} />}
       <WeekVideos courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
       <WeekQuiz courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
@@ -191,6 +193,7 @@ function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId:
           </span>
         </div>
       </div>
+      <WeekSources courseId={courseId} week={week} />
       <label className="produce-note">Bu hafta için notunuz (isteğe bağlı)
         <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={2000}
           placeholder="Örnek: Çözümlü örnekte Türkiye'den bir KOBİ kullanılsın; 2025 verileri öne çıksın." />

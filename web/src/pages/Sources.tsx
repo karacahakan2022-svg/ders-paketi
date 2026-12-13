@@ -4,7 +4,7 @@ import type { Source } from '../lib/types'
 import { useCourse } from './CourseLayout'
 
 const KINDS: Record<string, string> = {
-  kitap: 'Ders kitabı bölümü', mevzuat: 'Mevzuat', rapor: 'Rapor', makale: 'Makale',
+  kitap: 'Ders kitabı bölümü', makale: 'Makale', tez: 'Tez', soylesi: 'Söyleşi ya da röportaj', mevzuat: 'Mevzuat', rapor: 'Rapor',
   eski_sunum: 'Eski sunum ya da not', eski_syllabus: 'Eski syllabus', bilgi_paketi: 'Ders bilgi paketi (ders kodunu doğrular)', diger: 'Diğer',
 }
 

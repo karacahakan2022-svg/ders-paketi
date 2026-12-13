@@ -549,7 +549,7 @@ def delete_course(course_id: str, user: User = Depends(current_user)) -> None:
 
 # --- Kaynaklar -----------------------------------------------------------------
 
-SOURCE_KINDS = {"kitap", "mevzuat", "rapor", "makale", "eski_sunum", "eski_syllabus", "bilgi_paketi", "diger"}
+SOURCE_KINDS = {"kitap", "makale", "tez", "soylesi", "mevzuat", "rapor", "eski_sunum", "eski_syllabus", "bilgi_paketi", "diger"}
 
 
 def _parse_weeks(s: str) -> list[int]:
@@ -778,7 +778,7 @@ def list_weeks(course_id: str, user: User = Depends(current_user)) -> list[dict]
     course = _course_out(_own_course(course_id, user))
     prof = course["profile"]
     drafts = db.fetchall(
-        """select distinct on (week) id::text, week, version, language_layout, settings, findings, to_verify, created_at
+        """select distinct on (week) id::text, week, version, language_layout, settings, findings, to_verify, source_mix, created_at
            from public.week_drafts where course_id=%s order by week, version desc""",
         (course_id,),
     )
@@ -1094,6 +1094,53 @@ def _facts_out(draft: dict) -> dict:
     return {"draft_id": draft["id"], "version": draft["version"], "facts": facts,
             "counts": _fact_counts([draft["id"]]).get(draft["id"]) or
             {"total": 0, "sourced": 0, "unverified": 0, "unsourced": 0, "approved": 0, "flagged": 0}}
+
+
+# --- Haftanın kaynak planı (hangi kaynaklar, yüzde kaç) -------------------------------
+
+def _plan_topic(course: dict, week: int) -> str:
+    from .hafta import week_topic
+    return week_topic(CourseProfile.model_validate(course["profile"] or {}), week)
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/sources")
+def get_source_plan(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    from . import kaynak_plani
+    course = _own_course(course_id, user)
+    _week_no(week)
+    return kaynak_plani.get_plan(course_id, week, _plan_topic(course, week))
+
+
+class SourcePlanItem(BaseModel):
+    source_id: str
+    included: bool | None = None
+    share: int | None = Field(default=None, ge=0, le=100)
+    locked: bool | None = None
+
+
+class SourcePlanIn(BaseModel):
+    items: list[SourcePlanItem] = Field(max_length=200)
+
+
+@app.put("/api/courses/{course_id}/weeks/{week}/sources")
+def save_source_plan(course_id: str, week: int, body: SourcePlanIn, user: User = Depends(current_user)) -> dict:
+    from . import kaynak_plani
+    course = _own_course(course_id, user)
+    _week_no(week)
+    try:
+        return kaynak_plani.save_plan(course_id, week, _plan_topic(course, week),
+                                      [i.model_dump(exclude_none=True) for i in body.items])
+    except kaynak_plani.PlanError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.delete("/api/courses/{course_id}/weeks/{week}/sources")
+def reset_source_plan(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    from . import kaynak_plani
+    course = _own_course(course_id, user)
+    _week_no(week)
+    kaynak_plani.reset(course_id, week)
+    return kaynak_plani.get_plan(course_id, week, _plan_topic(course, week))
 
 
 @app.get("/api/courses/{course_id}/weeks/{week}/facts")
