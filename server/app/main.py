@@ -711,6 +711,7 @@ def download_output(output_id: str, user: User = Depends(current_user)) -> dict:
 class ExamIn(BaseModel):
     weeks: list[int] = Field(default_factory=list)
     questions: int | None = None
+    open_questions: int | None = None
     date: str | None = None
     minutes: int | None = None
     instruction: str = Field(default="", max_length=2000)
@@ -728,7 +729,7 @@ def list_exams(course_id: str, user: User = Depends(current_user)) -> dict:
     prof = CourseProfile.model_validate(course["profile"])
     drafted = _drafted_weeks(course_id)
     drafts = db.fetchall(
-        """select distinct on (exam) id::text, exam, version, settings, blind, findings, created_at
+        """select distinct on (exam) id::text, exam, version, settings, blind, findings, open_items, created_at
            from public.exam_drafts where course_id=%s order by exam, version desc""",
         (course_id,),
     )
@@ -791,5 +792,5 @@ def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(c
         c.commit()
     name = "Vize" if exam == "V" else "Final"
     _log_decision(course_id, user, body.instruction.strip() or f"{name} sınavını hazırla",
-                  f"Üretim kuyruğa alındı: {st['questions']} soru, haftalar {', '.join(map(str, st['weeks']))}", job_id=job["id"])
+                  f"Üretim kuyruğa alındı: {st['questions']} çoktan seçmeli, {st.get('open_questions', 0)} yazılı soru, haftalar {', '.join(map(str, st['weeks']))}", job_id=job["id"])
     return {**job, "settings": st}

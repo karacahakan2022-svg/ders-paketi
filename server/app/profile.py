@@ -4,7 +4,7 @@ Alanlar toolkit/sablon/ders-profili.md ve ders.json.sablon ile uyumludur.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -78,7 +78,8 @@ class CourseProfile(BaseModel):
     narration: Literal["oto", "sade", "standart", "akademik"] = "oto"     # anlatım
     treatment: Literal["oto", "ozet", "dengeli", "derin"] = "oto"         # konu işleme
     density: Literal["oto", "az", "orta", "cok"] = "oto"                  # bilgi içeriği
-    slides_per_week: Literal["oto", 6, 10, 12, 20, 24] = "oto"            # içerik sayfası sayısı (kapak ve kaynakça hariç)
+    # içerik sayfası sayısı (kapak ve kaynakça hariç); hazır seçenekler 6/10/12/20/24, hoca 4-40 arası serbest de girebilir
+    slides_per_week: Literal["oto"] | Annotated[int, Field(ge=4, le=40)] = "oto"
     # Kaynakların sunumdaki yeri; anlatım notunda her durumda yazılır (Hakan, 2026-12-13)
     refs_placement: Literal["oto", "gizli", "sayfa_alti", "son_sayfa"] = "oto"
 

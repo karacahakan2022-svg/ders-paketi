@@ -80,3 +80,32 @@ def build_solver(items: list[dict], lang: str, slides: dict[str, str]) -> str:
         qs.append(f"{i}. {it['stem_' + lang]}\n" + "\n".join(f"   {'ABCD'[k]}) {o}" for k, o in enumerate(opts)))
     return ("DERS SUNUMLARI:\n" + "\n\n".join(f"===== HAFTA {wk} =====\n{md}" for wk, md in slides.items())
             + "\n\nSORULAR:\n" + "\n\n".join(qs))
+
+
+OPEN_WRITER = """\
+SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının yazılı (açık uçlu) sınav sorularını yazıyorsun.
+Sorular yalnız verilen haftalık ders sunumlarına dayanır; sunumları çalışan öğrenci her soruyu cevaplayabilmelidir.
+
+SORU KURALLARI
+- Her soru bir haftanın bir ya da iki sayfasına dayanır (basis: "W03/4" ya da "W03/4-5").
+- Soru açıklama, karşılaştırma, hesap ya da kısa bir durumu yorumlama ister; tek kelimelik cevap istemez. Kök tek başına anlaşılır, gereken veri kökte verilir.
+- Kök öğrenciden neyi kaç maddede beklediğini açıkça söyler (ör. "iki nedenini açıklayınız", "hesaplayıp sonucu yorumlayınız").
+- answer: örnek cevap; sunumdaki kural, rakam ve terimlerle, 60-150 kelime; hesap varsa adımlarıyla.
+- rubric: 2-5 ölçüt. Her ölçüt gözlenebilir bir şeyi tarif eder ("iki nedeni doğru adlandırır", "hesabı doğru tabanla yapar") ve weight alır; weight toplamı 100.
+- lines: öğrenciye bırakılacak satır sayısı (4-14).
+- oc: dersin öğrenme çıktısı ("ÖÇ1"...). key_terms: sayfada AYNEN geçen iki-üç terim, noktalı virgülle.
+- Aynı bilgi iki soruda sorulmaz; çoktan seçmeli sorularla aynı kural sorulmaz. Haftaya düşen soru sayısına uyulur.
+- Türkçe akademik ve sade; İngilizce metin aynı olguları ve rakamları taşır, İngiliz yazımı.
+
+YANIT: Yalnız JSON dizisi, kod çiti ya da açıklama yok. Her eleman:
+{"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "lines": 8, "key_terms_tr": "...",
+ "stem_tr": "...", "answer_tr": "...", "stem_en": "...", "answer_en": "...",
+ "rubric": [{"tr": "...", "en": "...", "weight": 40}, {"tr": "...", "en": "...", "weight": 60}]}
+İstenen dillerden biri yoksa o dilin alanlarını yazma.
+"""
+
+
+def build_open_writer(course: dict, profile: dict, plan: dict[str, int], langs: list[str], slides: dict[str, str],
+                      instruction: str, avoid: list[str]) -> str:
+    text = build_writer(course, profile, plan, langs, slides, instruction, avoid)
+    return text.replace("DAĞILIM_JSON:", "YAZILI_DAĞILIM_JSON:", 1)

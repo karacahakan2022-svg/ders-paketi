@@ -75,3 +75,9 @@ cd web && npm ci && npm run build
 ## Kaynakların yeri
 
 Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan, Otomatik), `sayfa_alti` (sayfanın `source:` alanı altta kısa atıf olarak basılır), `gizli`. Seçim ne olursa olsun kaynakça anlatım notunun sonunda yer alır; "Doğrulanacaklar" listesi sunuma hiç basılmaz.
+
+## Yazılı sorular ve serbest sayılar
+
+- Sınavda çoktan seçmeli (0, 8-40) ve yazılı (0-10) soru sayısı ayrı seçilir. Yazılı soruların puanı: yalnız yazılı sınavda 100 eşit bölünür; karma sınavda soru başına 10, toplam en çok 50. Kalan puan çoktan seçmeli sorulara eşit dağılır.
+- Yazılı soru için model kök, örnek cevap ve 2-5 ölçütlü rubrik yazar (`sinav_prompts.OPEN_WRITER`); öğrenci kitapçığında cevap alanı, cevap anahtarında örnek cevap ve rubrik tablosu basılır. Rev01 kapağında DÖÇ tablosunun son sütunu yazılı sorulara ayrılır. Migration `0005_yazili_sorular.sql`.
+- Haftalık slayt sayısı hazır seçeneklerin (6/10/12/20/24) dışında 4-40 arası serbest girilebilir (artı/eksi düğmesi).

@@ -4,7 +4,8 @@ import { api } from '../lib/api'
 import type { Assessment, AssessmentKind, Profile } from '../lib/types'
 import { useCourse } from './CourseLayout'
 import { FormatSection } from '../components/FormatSection'
-import { LABEL, LANGS, SETTINGS, SLIDES } from '../lib/settings'
+import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/settings'
+import { Stepper } from '../components/Stepper'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -261,6 +262,13 @@ export function ProfileForm() {
               </label>
             ))}
           </fieldset>
+          <div className="slide-custom">
+            <span>Başka bir sayı</span>
+            <Stepper label="Slayt sayısı" min={SLIDE_MIN} max={SLIDE_MAX}
+              value={typeof p.slides_per_week === 'number' ? p.slides_per_week : (course.settings?.slides_per_week ?? 10)}
+              onChange={(n) => set('slides_per_week', n)} />
+            {typeof p.slides_per_week === 'number' && !(SLIDES as readonly (string | number)[]).includes(p.slides_per_week) && <span className="ok">Seçili: {p.slides_per_week}</span>}
+          </div>
           <p className="hint">Sayıya içerik sayfaları ve çözümlü örnek girer; kapak, giriş, terimler ve kaynakça sayfaları dâhil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
         </Section>
 

@@ -75,7 +75,7 @@ export type Profile = {
   narration?: 'oto' | 'sade' | 'standart' | 'akademik'
   treatment?: 'oto' | 'ozet' | 'dengeli' | 'derin'
   density?: 'oto' | 'az' | 'orta' | 'cok'
-  slides_per_week?: 'oto' | 6 | 10 | 12 | 20 | 24
+  slides_per_week?: 'oto' | number
   refs_placement?: 'oto' | 'gizli' | 'sayfa_alti' | 'son_sayfa'
   institution_id?: string | null
   faculty_id?: string | null
@@ -154,7 +154,7 @@ export type ExamCode = 'V' | 'F'
 
 export type ExamOutput = { id: string; doc: 'sinav' | 'cevap_anahtari'; fmt: 'docx' | 'pdf'; filename: string; size_bytes: number; variant: string }
 
-export type ExamDefaults = { weeks: number[]; questions: number; date: string; minutes: number; weight: number }
+export type ExamDefaults = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; weight: number }
 
 export type ExamDraft = {
   id: string
@@ -163,6 +163,7 @@ export type ExamDraft = {
   settings: ExamDefaults & { langs: string[]; student_lang: string }
   blind: { first: Record<string, string>; remaining: Record<string, string>; checked: number }
   findings: string[]
+  open_items: { points: number; basis: string }[]
   created_at: string
   outputs: ExamOutput[]
 }
@@ -171,4 +172,4 @@ export type ExamRow = { exam: ExamCode; defaults: ExamDefaults; draft: ExamDraft
 
 export type ExamsInfo = { drafted_weeks: number[]; langs: string[]; student_lang: string; exams: ExamRow[] }
 
-export type ExamInput = { weeks: number[]; questions: number; date: string; minutes: number; instruction: string }
+export type ExamInput = { weeks: number[]; questions: number; open_questions: number; date: string; minutes: number; instruction: string }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { LABEL, LANGS, SETTINGS, SLIDES } from '../lib/settings'
+import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/settings'
+import { Stepper } from '../components/Stepper'
 import type { OutputFile, Settings, WeekDraft, WeekRow } from '../lib/types'
 import { useCourse } from './CourseLayout'
 
@@ -169,12 +170,16 @@ function ProducePanel({ courseId, week, defaults, last, onStarted }: { courseId:
             {LANGS.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
           </select>
         </label>
-        <label>Slayt sayısı
-          <select value={choice.slides_per_week ?? 'oto'} onChange={(e) => set('slides_per_week', e.target.value)}>
-            <option value="oto">Ders ayarı ({defaults?.slides_per_week ?? ''})</option>
-            {SLIDES.filter((n) => n !== 'oto').map((n) => <option key={n} value={String(n)}>{n}</option>)}
-          </select>
-        </label>
+        <div className="slide-field">
+          <span>Slayt sayısı</span>
+          <Stepper label="Slayt sayısı" min={SLIDE_MIN} max={SLIDE_MAX}
+            value={choice.slides_per_week && choice.slides_per_week !== 'oto' ? Number(choice.slides_per_week) : (defaults?.slides_per_week ?? 10)}
+            onChange={(n) => set('slides_per_week', String(n))} />
+          <span className="fine">
+            {choice.slides_per_week && choice.slides_per_week !== 'oto' ? <button type="button" className="link" onClick={() => set('slides_per_week', 'oto')}>Ders ayarına dön ({defaults?.slides_per_week})</button> : 'Ders ayarı'}
+            {' · hazır: '}{SLIDES.filter((n) => n !== 'oto').map((n, i) => <span key={n}>{i ? ', ' : ''}<button type="button" className="link" onClick={() => set('slides_per_week', String(n))}>{n}</button></span>)}
+          </span>
+        </div>
       </div>
       <label className="produce-note">Bu hafta için notunuz (isteğe bağlı)
         <textarea rows={2} value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={2000}
