@@ -54,6 +54,8 @@ export type Profile = {
   textbook: string
   references: string
   style_notes: string
+  simplicity?: 'sade' | 'dengeli' | 'ayrintili'
+  slides_per_week?: number
 }
 
 export type Course = {

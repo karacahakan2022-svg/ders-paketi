@@ -12,10 +12,16 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 const SECTIONS = [
   ['kunye', 'Künye'], ['dil', 'Dil ve takvim'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
-  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['uslup', 'Üslup'],
+  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Anlatım ve uzunluk'], ['uslup', 'Üslup'],
 ] as const
 
 type Head = { code: string; name_tr: string; name_en: string; term: string }
+
+const SIMPLICITY = [
+  { v: 'sade' as const, label: 'Sade', text: 'Kısa cümleler, sayfa başına bir fikir, az rakam. Konuyu ilk kez gören öğrenci için.' },
+  { v: 'dengeli' as const, label: 'Dengeli', text: 'Ders kitabı düzeyi: kural, kaynaklı rakam ve sonuç. Çoğu lisans dersi için.' },
+  { v: 'ayrintili' as const, label: 'Ayrıntılı', text: 'Daha çok veri, mevzuat ve vaka; sayfa başına iki-üç konu. İleri lisans ve lisansüstü için.' },
+]
 
 export function ProfileForm() {
   const { course, setCourse } = useCourse()
@@ -205,6 +211,25 @@ export function ProfileForm() {
         <Section id="kaynakca" title="Kaynakça" hint="Ders kitabı ve önerilen kaynaklar, APA 7 biçiminde. Dosyaları Kaynaklar sekmesinden yükleyin.">
           <Field label="Ders kitabı"><textarea rows={2} value={p.textbook} onChange={(e) => set('textbook', e.target.value)} /></Field>
           <Field label="Diğer kaynaklar"><textarea rows={4} value={p.references} onChange={(e) => set('references', e.target.value)} /></Field>
+        </Section>
+
+        <Section id="anlatim" title="Anlatım ve uzunluk" hint="Haftalık sunumlar, anlatım notları ve özetler bu seçimlere göre yazılır. Sonradan değiştirirseniz yeni üretimlerde geçerli olur.">
+          <fieldset className="choice">
+            <legend>Sadelik</legend>
+            {SIMPLICITY.map((o) => (
+              <label key={o.v} className={(p.simplicity ?? 'dengeli') === o.v ? 'on' : ''}>
+                <input type="radio" name="simplicity" checked={(p.simplicity ?? 'dengeli') === o.v} onChange={() => set('simplicity', o.v)} />
+                <strong>{o.label}</strong>
+                <span>{o.text}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="row">
+            <Field label="Haftalık içerik sayfası (slayt) sayısı" className="w-num">
+              <Num value={p.slides_per_week ?? 12} onChange={(v) => set('slides_per_week', Math.min(30, Math.max(6, v ?? 12)))} />
+            </Field>
+          </div>
+          <p className="hint">Kapak, giriş, terimler ve kaynakça sayfaları bu sayıya dahil değildir. 6 ile 30 arasında seçin.</p>
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">
