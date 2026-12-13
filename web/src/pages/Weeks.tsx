@@ -7,6 +7,7 @@ import { TimeFeedback } from '../components/TimeFeedback'
 import { WeekVideos } from '../components/WeekVideos'
 import { WeekFacts } from '../components/WeekFacts'
 import { WeekQuiz } from '../components/WeekQuiz'
+import { WeekShare } from '../components/WeekShare'
 import type { OutputFile, Settings, WeekDraft, WeekRow } from '../lib/types'
 import { useCourse } from './CourseLayout'
 
@@ -85,6 +86,7 @@ function WeekItem({ courseId, r, open, onToggle, disabled, defaults, onStarted }
       {d && !busy && d.facts && d.facts.total > 0 && <WeekFacts courseId={courseId} week={r.week} counts={d.facts} version={d.version} />}
       <WeekVideos courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
       <WeekQuiz courseId={courseId} week={r.week} hasDraft={!!d} busy={!!busy} />
+      {d && !busy && <WeekShare courseId={courseId} week={r.week} version={d.version} />}
       {d && !busy && <div className="fb-wrap"><TimeFeedback kind="hafta" draftId={d.id} guess={300} /></div>}
       {open && <ProducePanel courseId={courseId} week={r.week} defaults={defaults} last={d} onStarted={onStarted} />}
     </li>

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -57,6 +57,12 @@ export const api = {
   assignments: (cid: string) => request<AssignmentsInfo>(`/api/courses/${cid}/assignments`),
   produceAssignment: (cid: string, kind: AssignmentKind, body: AssignmentInput) =>
     request<unknown>(`/api/courses/${cid}/assignments/${kind}`, { method: 'POST', body: json(body) }),
+  invite: () => request<InviteStats>('/api/me/invite'),
+  claimInvite: (code: string) => request<{ status: string; message: string }>('/api/me/invite/claim', { method: 'POST', body: json({ code }) }),
+  share: (cid: string, w: number) => request<{ share: WeekShare | null }>(`/api/courses/${cid}/weeks/${w}/share`),
+  createShare: (cid: string, w: number) => request<{ share: WeekShare }>(`/api/courses/${cid}/weeks/${w}/share`, { method: 'POST' }),
+  revokeShare: (token: string) => request<void>(`/api/shares/${token}`, { method: 'DELETE' }),
+  publicShare: (token: string) => request<PublicShare>(`/api/public/share/${token}`),
   applyVideos: (cid: string, w: number) => request<unknown>(`/api/courses/${cid}/weeks/${w}/videos/apply`, { method: 'POST' }),
   archiveCourse: (id: string) => request<Course>(`/api/courses/${id}/archive`, { method: 'POST' }),
   unarchiveCourse: (id: string) => request<Course>(`/api/courses/${id}/unarchive`, { method: 'POST' }),

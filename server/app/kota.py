@@ -33,7 +33,7 @@ PRICES = {
 }
 REASON_TR = {
     "yukleme": "Kredi yüklemesi", "hafta_ek_surum": "Ek hafta sürümü", "sinav_ek_surum": "Ek sınav sürümü",
-    "buyuk_yukleme": "Büyük kaynak yüklemesi",
+    "buyuk_yukleme": "Büyük kaynak yüklemesi", "davet": "Davet kredisi",
 }
 
 

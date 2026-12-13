@@ -935,6 +935,93 @@ def produce_assignment(course_id: str, kind: str, body: AssignmentIn, user: User
     return {**job, "settings": st}
 
 
+# --- Davet ve örnek hafta paylaşımı -------------------------------------------------
+
+@app.get("/api/me/invite")
+def my_invite(user: User = Depends(current_user)) -> dict:
+    from . import davet
+    return davet.invite_stats(user.id)
+
+
+class InviteClaimIn(BaseModel):
+    code: str = Field(max_length=32)
+
+
+@app.post("/api/me/invite/claim")
+def claim_invite(body: InviteClaimIn, user: User = Depends(current_user)) -> dict:
+    from . import davet
+    res = davet.claim(user.id, body.code)
+    msg = {"baglandi": f"Davetle katıldınız. İlk haftanızı hazırladığınızda size ve sizi davet eden hocaya {davet.REWARD} kredi yazılır.",
+           "kod_yok": "Davet kodu bulunamadı.", "kendi_kodu": "Kendi davet kodunuzu kullanamazsınız.",
+           "eski_hesap": "Davet kodu yalnız henüz hafta hazırlamamış yeni hesaplara bağlanır.",
+           "zaten_bagli": "Hesabınız zaten bir davete bağlı."}[res]
+    return {"status": res, "message": msg}
+
+
+def _share_out(row: dict | None) -> dict | None:
+    return {**row, "path": f"/ornek/{row['token']}"} if row else None
+
+
+@app.get("/api/courses/{course_id}/weeks/{week}/share")
+def get_share(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    _week_no(week)
+    row = db.fetchone(
+        """select s.token, s.created_at, s.views, d.version from public.week_shares s join public.week_drafts d on d.id = s.draft_id
+           where s.course_id=%s and s.week=%s and s.revoked_at is null order by s.created_at desc limit 1""", (course_id, week))
+    return {"share": _share_out(row)}
+
+
+@app.post("/api/courses/{course_id}/weeks/{week}/share", status_code=201)
+def create_share(course_id: str, week: int, user: User = Depends(current_user)) -> dict:
+    from . import davet
+    _own_course(course_id, user)
+    _week_no(week)
+    d = _latest_draft(course_id, week)
+    # yeni sürüm paylaşılınca eski bağlantı kapanır; bağlantı her zaman paylaşılan sürümü gösterir
+    db.execute("update public.week_shares set revoked_at=now() where course_id=%s and week=%s and draft_id<>%s and revoked_at is null",
+               (course_id, week, d["id"]))
+    row = davet.create_share(course_id, user.id, week, d["id"])
+    return {"share": _share_out({**row, "version": d["version"]})}
+
+
+@app.delete("/api/shares/{token}", status_code=204)
+def revoke_share(token: str, user: User = Depends(current_user)) -> None:
+    r = db.execute("update public.week_shares set revoked_at=now() where token=%s and owner_id=%s and revoked_at is null returning token",
+                   (token, user.id))
+    if not r:
+        raise HTTPException(404, "Paylaşım bulunamadı.")
+
+
+@app.get("/api/public/share/{token}")
+def public_share(token: str) -> dict:
+    """Giriş istemez: salt okunur örnek hafta."""
+    from . import davet
+    row = db.fetchone(
+        """select s.token, s.week, s.draft_id::text, s.course_id::text, s.owner_id::text, c.code, c.name_tr, c.name_en, c.profile,
+                  d.md_tr, d.md_en, d.language_layout, d.version, u.full_name, u.title, u.invite_code, i.name as institution
+           from public.week_shares s
+           join public.courses c on c.id = s.course_id
+           join public.week_drafts d on d.id = s.draft_id
+           join public.app_users u on u.id = s.owner_id
+           left join public.institutions i on i.id = u.institution_id
+           where s.token=%s and s.revoked_at is null""", (token,))
+    if not row:
+        raise HTTPException(404, "Bu paylaşım kapatılmış ya da hiç yok.")
+    db.execute("update public.week_shares set views = views + 1 where token=%s", (token,))
+    md = row["md_tr"] or row["md_en"] or ""
+    m = re.search(r"^title:\s*(.+)$", md, re.M)
+    pdf = db.fetchone("select storage_path, filename from public.outputs where draft_id=%s and doc='sunum' and fmt='pdf'", (row["draft_id"],))
+    return {
+        "course": {"code": row["code"], "name": row["name_tr"], "name_en": row["name_en"]},
+        "instructor": " ".join(x for x in [row["title"], row["full_name"]] if x), "institution": row["institution"] or "",
+        "week": row["week"], "title": m.group(1).strip() if m else "", "language_layout": row["language_layout"],
+        "slides": davet.slides_from_md(md),
+        "pdf_url": storage().signed_url(pdf["storage_path"], pdf["filename"]) if pdf else None,
+        "invite_code": row["invite_code"] or davet.invite_code(row["owner_id"]),
+    }
+
+
 # --- Olguların kaynakları ------------------------------------------------------------
 
 def _is_uuid(v: str) -> bool:
