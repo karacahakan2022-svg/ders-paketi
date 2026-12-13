@@ -5,7 +5,7 @@ import { useCourse } from './CourseLayout'
 
 const KINDS: Record<string, string> = {
   kitap: 'Ders kitabı bölümü', mevzuat: 'Mevzuat', rapor: 'Rapor', makale: 'Makale',
-  eski_sunum: 'Eski sunum ya da not', eski_syllabus: 'Eski syllabus', diger: 'Diğer',
+  eski_sunum: 'Eski sunum ya da not', eski_syllabus: 'Eski syllabus', bilgi_paketi: 'Ders bilgi paketi (ders kodunu doğrular)', diger: 'Diğer',
 }
 
 const fmtSize = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)

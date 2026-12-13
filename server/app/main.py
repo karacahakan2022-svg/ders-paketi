@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db, formats, seed
+from . import db, formats, kota, seed
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
@@ -245,6 +245,7 @@ class CourseIn(BaseModel):
     name_en: str = Field(default="", max_length=200)
     term: str = Field(default="", max_length=40)
     profile: CourseProfile = Field(default_factory=CourseProfile)
+    outside_dept_ok: bool = False      # kayıtlı bölüm dışındaki dersi verdiğini hoca onaylar
 
 
 def _course_out(row: dict) -> dict:
@@ -253,6 +254,8 @@ def _course_out(row: dict) -> dict:
     row["missing"] = missing_fields(row["code"], row["name_tr"], row["name_en"], prof)
     row["suggested"] = suggested_fields(row["code"], row["name_tr"], row["name_en"], prof)
     row["settings"] = resolve_settings(prof, row["name_en"])
+    row["archived"] = bool(row.get("archived_at"))
+    row["code_status"] = row.get("code_status") or "bekliyor"
     return row
 
 
@@ -262,7 +265,7 @@ def _own_course(course_id: str, user: User) -> dict:
     except ValueError:
         raise HTTPException(404, "Ders bulunamadı.")
     row = db.fetchone(
-        "select id::text, code, name_tr, name_en, term, profile, created_at, updated_at from public.courses where id=%s and owner_id=%s",
+        "select id::text, code, name_tr, name_en, term, profile, created_at, updated_at, archived_at, code_status, code_verified_by, outside_dept_confirmed from public.courses where id=%s and owner_id=%s",
         (course_id, user.id),
     )
     if not row:
@@ -282,8 +285,9 @@ def list_courses(user: User = Depends(current_user)) -> list[dict]:
     rows = db.fetchall(
         """
         select c.id::text, c.code, c.name_tr, c.name_en, c.term, c.profile, c.created_at, c.updated_at,
+               c.archived_at, c.code_status, c.code_verified_by, c.outside_dept_confirmed,
                (select count(*) from public.sources s where s.course_id=c.id) as source_count
-        from public.courses c where c.owner_id=%s order by c.updated_at desc
+        from public.courses c where c.owner_id=%s order by c.archived_at nulls first, c.updated_at desc
         """,
         (user.id,),
     )
@@ -306,15 +310,18 @@ def create_course(body: CourseIn, user: User = Depends(current_user)) -> dict:
             prof.faculty_id = prof.faculty_id or u["faculty_id"]
             prof.department_id = prof.department_id or u["department_id"]
     _check_course_format(prof, user)
+    kota.check_course_slot(user.id)
+    outside = _outside_check(prof, u, body.outside_dept_ok)
     row = db.execute(
         """
-        insert into public.courses(owner_id, code, name_tr, name_en, term, profile)
-        values (%s,%s,%s,%s,%s,%s)
-        returning id::text, code, name_tr, name_en, term, profile, created_at, updated_at
+        insert into public.courses(owner_id, code, name_tr, name_en, term, profile, outside_dept_confirmed)
+        values (%s,%s,%s,%s,%s,%s,%s)
+        returning id::text, code, name_tr, name_en, term, profile, created_at, updated_at, archived_at, code_status, code_verified_by, outside_dept_confirmed
         """,
-        (user.id, body.code.strip().upper(), body.name_tr.strip(), body.name_en.strip(), body.term.strip(), Jsonb(prof.model_dump())),
+        (user.id, body.code.strip().upper(), body.name_tr.strip(), body.name_en.strip(), body.term.strip(), Jsonb(prof.model_dump()), outside),
     )
     assert row
+    row["code_status"] = kota.refresh_verification(row["id"])
     _log_decision(row["id"], user, "Ders açıldı", f"{row['code']} {row['name_tr']}")
     return _course_out(row)
 
@@ -328,20 +335,87 @@ def get_course(course_id: str, user: User = Depends(current_user)) -> dict:
 def update_course(course_id: str, body: CourseIn, user: User = Depends(current_user)) -> dict:
     old = _own_course(course_id, user)
     _check_course_format(body.profile, user)
+    outside = _outside_check(body.profile, _me(user.id), body.outside_dept_ok or old["outside_dept_confirmed"])
     row = db.execute(
         """
-        update public.courses set code=%s, name_tr=%s, name_en=%s, term=%s, profile=%s, updated_at=now()
+        update public.courses set code=%s, name_tr=%s, name_en=%s, term=%s, profile=%s, outside_dept_confirmed=%s, updated_at=now()
         where id=%s and owner_id=%s
-        returning id::text, code, name_tr, name_en, term, profile, created_at, updated_at
+        returning id::text, code, name_tr, name_en, term, profile, created_at, updated_at, archived_at, code_status, code_verified_by, outside_dept_confirmed
         """,
         (body.code.strip().upper(), body.name_tr.strip(), body.name_en.strip(), body.term.strip(),
-         Jsonb(body.profile.model_dump()), course_id, user.id),
+         Jsonb(body.profile.model_dump()), outside, course_id, user.id),
     )
     assert row
+    row["code_status"] = kota.refresh_verification(course_id)
     changed = _changed_fields(old, row)
     if changed:
         _log_decision(course_id, user, "Ders profili güncellendi", "Değişen alanlar: " + ", ".join(changed))
     return _course_out(row)
+
+
+OUTSIDE_DEPT = "BOLUM_DISI"
+
+
+def _outside_check(p: CourseProfile, me_row: dict, confirmed: bool) -> bool:
+    """Kayıtlı bölüm dışındaki ders için hocanın onayı gerekir (kota paylaşımını önler)."""
+    if not kota.outside_department(p.model_dump(), (me_row or {}).get("department_id")):
+        return False
+    if not confirmed:
+        raise HTTPException(409, f"{OUTSIDE_DEPT}: Bu ders kayıtlı bölümünüzün dışında. Dersi sizin verdiğinizi onaylayın.")
+    return True
+
+
+@app.post("/api/courses/{course_id}/archive")
+def archive_course(course_id: str, user: User = Depends(current_user)) -> dict:
+    _own_course(course_id, user)
+    db.execute("update public.courses set archived_at=coalesce(archived_at, now()) where id=%s", (course_id,))
+    _log_decision(course_id, user, "Ders arşivlendi", "Ders aktif ders kotasından düştü.")
+    return _course_out(_own_course(course_id, user))
+
+
+@app.post("/api/courses/{course_id}/unarchive")
+def unarchive_course(course_id: str, user: User = Depends(current_user)) -> dict:
+    c = _own_course(course_id, user)
+    if c["archived_at"]:
+        kota.check_course_slot(user.id, exclude_course=course_id)
+        db.execute("update public.courses set archived_at=null where id=%s", (course_id,))
+        _log_decision(course_id, user, "Ders yeniden etkinleştirildi")
+    return _course_out(_own_course(course_id, user))
+
+
+@app.get("/api/me/usage")
+def my_usage(user: User = Depends(current_user)) -> dict:
+    return kota.usage(user.id)
+
+
+class CreditGrant(BaseModel):
+    email: str
+    delta: int = 0
+    plan: str | None = None
+    note: str = ""
+
+
+@app.post("/api/admin/credits")
+def admin_credits(body: CreditGrant, user: User = Depends(current_user)) -> dict:
+    """Ödeme altyapısı gelene kadar plan ve kredi yöneticiden verilir."""
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici.")
+    target = db.fetchone("select id::text from public.app_users where lower(email)=lower(%s)", (body.email.strip(),))
+    if not target:
+        raise HTTPException(404, "Kullanıcı bulunamadı.")
+    if body.plan:
+        if body.plan not in kota.PLANS:
+            raise HTTPException(422, "Plan geçersiz.")
+        db.execute("update public.app_users set plan=%s where id=%s", (body.plan, target["id"]))
+    if body.delta:
+        db.execute("insert into public.credit_ledger(owner_id, delta, reason, ref) values (%s,%s,'yukleme',%s)",
+                   (target["id"], body.delta, body.note[:200]))
+    return kota.usage(target["id"])
+
+
+def _producible(course: dict) -> None:
+    if course.get("archived"):
+        raise HTTPException(409, "Ders arşivde. Üretim için dersi yeniden etkinleştirin.")
 
 
 def _check_course_format(p: CourseProfile, user: User) -> None:
@@ -402,7 +476,7 @@ def delete_course(course_id: str, user: User = Depends(current_user)) -> None:
 
 # --- Kaynaklar -----------------------------------------------------------------
 
-SOURCE_KINDS = {"kitap", "mevzuat", "rapor", "makale", "eski_sunum", "eski_syllabus", "diger"}
+SOURCE_KINDS = {"kitap", "mevzuat", "rapor", "makale", "eski_sunum", "eski_syllabus", "bilgi_paketi", "diger"}
 
 
 def _parse_weeks(s: str) -> list[int]:
@@ -467,6 +541,11 @@ async def upload_source(
             "Ders Paketi öğrenci verisi kabul etmez; dosya yüklenmedi.",
         )
     week_list = _parse_weeks(weeks)
+    units = kota.upload_units(course_id, len(data))
+    if units:
+        with db.conn() as c:
+            kota.charge(c, user.id, course_id, "buyuk_yukleme", units, ref=filename)
+            c.commit()
     sid = str(uuid.uuid4())
     path = f"{user.id}/{course_id}/kaynaklar/{sid}/{filename}"
     storage().put(path, data, mime)
@@ -480,7 +559,10 @@ async def upload_source(
         """,
         (sid, course_id, user.id, filename, mime, len(data), path, text_path, ex.pages, week_list, kind, note.strip()[:500]),
     )
-    _log_decision(course_id, user, "Kaynak yüklendi", f"{filename} (haftalar: {', '.join(map(str, week_list)) or 'belirtilmedi'})")
+    _log_decision(course_id, user, "Kaynak yüklendi", f"{filename} (haftalar: {', '.join(map(str, week_list)) or 'belirtilmedi'})"
+                  + (f"; {units * kota.PRICES['buyuk_yukleme']} kredi düşüldü" if units else ""))
+    if kind == "bilgi_paketi":
+        kota.refresh_verification(course_id)
     return row or {}
 
 
@@ -498,11 +580,14 @@ def patch_source(source_id: str, body: SourcePatch, user: User = Depends(current
     if kind not in SOURCE_KINDS:
         raise HTTPException(422, "Kaynak türü geçersiz.")
     note = body.note.strip()[:500] if body.note is not None else row["note"]
-    return db.execute(
+    out = db.execute(
         """update public.sources set weeks=%s, kind=%s, note=%s where id=%s
            returning id::text, filename, mime, size_bytes, page_count, weeks, kind, note, status, error, created_at""",
         (weeks, kind, note, source_id),
     ) or {}
+    if "bilgi_paketi" in (kind, row["kind"]):
+        kota.refresh_verification(row["course_id"])
+    return out
 
 
 def _own_source(source_id: str, user: User) -> dict:
@@ -525,6 +610,8 @@ def delete_source(source_id: str, user: User = Depends(current_user)) -> None:
     db.execute("delete from public.sources where id=%s", (source_id,))
     storage().delete([p for p in (row["storage_path"], row["text_path"]) if p])
     _log_decision(row["course_id"], user, "Kaynak silindi", row["filename"])
+    if row["kind"] == "bilgi_paketi":
+        kota.refresh_verification(row["course_id"])
 
 
 @app.get("/api/sources/{source_id}/download")
@@ -666,6 +753,7 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
     from .hafta import ProduceError, final_settings
     course = _course_out(_own_course(course_id, user))
     _week_no(week)
+    _producible(course)
     if course["missing"]:
         raise HTTPException(409, "Üretimden önce ders profilinde şu alanlar gerekli: " + ", ".join(course["missing"]) + ".")
     try:
@@ -681,6 +769,13 @@ def produce_week(course_id: str, week: int, body: ProduceIn, user: User = Depend
             raise HTTPException(409, "Bu hafta zaten hazırlanıyor.")
         if len(busy) >= MAX_ACTIVE_JOBS:
             raise HTTPException(429, f"Kuyrukta en çok {MAX_ACTIVE_JOBS} iş bekleyebilir. Biri bitince yeniden deneyin.")
+        if course["code_status"] != "dogrulandi":
+            used = {r["week"] for r in c.execute(
+                "select distinct week from public.jobs where course_id=%s and kind='hafta' and status <> 'hata'", (course_id,)).fetchall()}
+            if week not in used and len(used) >= kota.INCLUDED["unverified_weeks"]:
+                raise HTTPException(403, f"Ders kodu doğrulanmadan en çok {kota.INCLUDED['unverified_weeks']} hafta hazırlanabilir. "
+                                         "Kaynaklar sayfasından dersin bilgi paketini (ders kodu geçen belge) yükleyin.")
+        kota.charge(c, user.id, course_id, "hafta_ek_surum", kota.week_cost(c, course_id, week), ref=f"{course['code']} H{week}")
         job = c.execute(
             """insert into public.jobs(course_id, owner_id, kind, week, payload)
                values (%s,%s,'hafta',%s,%s) returning id::text, kind, status, step, week, created_at""",
@@ -764,6 +859,9 @@ def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(c
     course = _course_out(_own_course(course_id, user))
     if exam not in ("V", "F"):
         raise HTTPException(404, "Sınav bulunamadı.")
+    _producible(course)
+    if course["code_status"] != "dogrulandi":
+        raise HTTPException(403, "Sınav hazırlamak için ders kodu doğrulanmalı. Kaynaklar sayfasından dersin bilgi paketini yükleyin.")
     if course["missing"]:
         raise HTTPException(409, "Üretimden önce ders profilinde şu alanlar gerekli: " + ", ".join(course["missing"]) + ".")
     drafted = _drafted_weeks(course_id)
@@ -783,6 +881,7 @@ def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(c
             raise HTTPException(409, "Bu sınav zaten hazırlanıyor.")
         if len(busy) >= MAX_ACTIVE_JOBS:
             raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
+        kota.charge(c, user.id, course_id, "sinav_ek_surum", kota.exam_cost(c, course_id, exam), ref=f"{course['code']} {exam}")
         job = c.execute(
             """insert into public.jobs(course_id, owner_id, kind, exam, payload)
                values (%s,%s,'sinav',%s,%s) returning id::text, kind, status, step, exam, created_at""",

@@ -81,3 +81,13 @@ Ders profilinde ve hafta üretiminde `refs_placement`: `son_sayfa` (varsayılan,
 - Sınavda çoktan seçmeli (0, 8-40) ve yazılı (0-10) soru sayısı ayrı seçilir. Yazılı soruların puanı: yalnız yazılı sınavda 100 eşit bölünür; karma sınavda soru başına 10, toplam en çok 50. Kalan puan çoktan seçmeli sorulara eşit dağılır.
 - Yazılı soru için model kök, örnek cevap ve 2-5 ölçütlü rubrik yazar (`sinav_prompts.OPEN_WRITER`); öğrenci kitapçığında cevap alanı, cevap anahtarında örnek cevap ve rubrik tablosu basılır. Rev01 kapağında DÖÇ tablosunun son sütunu yazılı sorulara ayrılır. Migration `0005_yazili_sorular.sql`.
 - Haftalık slayt sayısı hazır seçeneklerin (6/10/12/20/24) dışında 4-40 arası serbest girilebilir (artı/eksi düğmesi).
+
+## Plan, kota ve kredi (ödemesiz)
+
+- Planlar `server/app/kota.py` içinde: `tek` (1 aktif ders), `uc` (3), `kurum` (sınırsız). Varsayılan plan `DEFAULT_PLAN` ortam değişkeninden (yoksa `tek`).
+- Dahil kullanım (ders başına): her hafta 2 sürüm, vize ve final 2'şer sürüm, 200 MB kaynak. Aşım kredi düşer: hafta sürümü 1, sınav sürümü 2, her başlayan 50 MB 1 kredi. Defter `credit_ledger`.
+- Arşivlenen ders kotadan düşer; üretim yapılmışsa ay sonuna kadar yer tutar (ders değiştirerek kota paylaşımını önler).
+- Ders kodu doğrulama: kurum ders listesi (`course_catalog`) ya da "Ders bilgi paketi" türünde yüklenen belgede ders kodunun geçmesi. Doğrulanmamış derste en çok 2 hafta hazırlanır, sınav kapalıdır.
+- Kayıtlı bölüm dışındaki ders için hoca onayı (`outside_dept_ok`) istenir.
+- Ödeme altyapısı gelene kadar yönetici plan ve kredi verir: `POST /api/admin/credits {"email", "plan"?, "delta"?, "note"?}` (yönetici `ADMIN_EMAILS`).
+- Migration `0006_kota_kredi.sql`.

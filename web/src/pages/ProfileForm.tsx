@@ -47,18 +47,24 @@ export function ProfileForm() {
   const setMany = (patch: Partial<Profile>) => setP((o) => ({ ...o, ...patch }))
   const total = useMemo(() => p.assessments.reduce((s, a) => s + (Number(a.weight) || 0), 0), [p.assessments])
 
-  async function save() {
+  const [outsideAsk, setOutsideAsk] = useState(false)
+  async function save(outsideOk = false) {
     setBusy(true)
     setMsg(null)
+    setOutsideAsk(false)
     try {
-      const c = await api.updateCourse(course.id, { ...head, profile: p })
+      const c = await api.updateCourse(course.id, { ...head, profile: p, outside_dept_ok: outsideOk })
       setCourse(c)
       setHead({ code: c.code, name_tr: c.name_tr, name_en: c.name_en, term: c.term })
       setP(c.profile)
       setSaved(JSON.stringify({ head: { code: c.code, name_tr: c.name_tr, name_en: c.name_en, term: c.term }, p: c.profile }))
       setMsg({ kind: 'ok', text: c.missing.length ? `Kaydedildi. ${c.missing.length} gerekli alan eksik.` : 'Kaydedildi. Ders üretime hazır.' })
     } catch (e) {
-      setMsg({ kind: 'error', text: (e as Error).message })
+      const text = (e as Error).message
+      if (text.startsWith('BOLUM_DISI:')) {
+        setOutsideAsk(true)
+        setMsg({ kind: 'error', text: text.slice('BOLUM_DISI:'.length).trim() })
+      } else setMsg({ kind: 'error', text })
     }
     setBusy(false)
   }
@@ -282,7 +288,8 @@ export function ProfileForm() {
         <span role="status" className={msg?.kind === 'error' ? 'error' : 'muted'}>
           {msg ? msg.text : dirty ? 'Kaydedilmemiş değişiklik var.' : 'Bütün değişiklikler kaydedildi.'}
         </span>
-        <button className="primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Kaydediliyor…' : 'Profili kaydet'}</button>
+        {outsideAsk && <button className="quiet" disabled={busy} onClick={() => save(true)}>Evet, bu dersi ben veriyorum</button>}
+        <button className="primary" disabled={busy || !dirty} onClick={() => save()}>{busy ? 'Kaydediliyor…' : 'Profili kaydet'}</button>
       </div>
     </div>
   )

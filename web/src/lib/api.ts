@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -39,6 +39,9 @@ const json = (b: unknown) => JSON.stringify(b)
 
 export const api = {
   me: () => request<Me>('/api/me'),
+  usage: () => request<Usage>('/api/me/usage'),
+  archiveCourse: (id: string) => request<Course>(`/api/courses/${id}/archive`, { method: 'POST' }),
+  unarchiveCourse: (id: string) => request<Course>(`/api/courses/${id}/unarchive`, { method: 'POST' }),
   updateMe: (b: MeUpdate) => request<Me>('/api/me', { method: 'PUT', body: json(b) }),
   institutions: () => request<InstitutionItem[]>('/api/institutions'),
   units: (iid: string) => request<Unit[]>(`/api/institutions/${iid}/units`),

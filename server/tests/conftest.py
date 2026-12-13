@@ -9,6 +9,7 @@ os.environ["STORAGE_BACKEND"] = "local"
 os.environ["LOCAL_STORAGE_DIR"] = "/tmp/dp-test-storage"
 os.environ["ADMIN_EMAILS"] = "hoca@example.edu.tr"
 os.environ["SUPABASE_URL"] = "http://supabase.invalid"
+os.environ.setdefault("DEFAULT_PLAN", "kurum")   # testler çok ders açar; kota testleri planı açıkça verir
 
 from fastapi.testclient import TestClient  # noqa: E402
 
