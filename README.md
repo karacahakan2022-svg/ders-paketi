@@ -168,6 +168,12 @@ Yazı tipleri Office'te bulunan ve sunucuda ölçü eşi olan ailelerdir (Calibr
 Araç kutusu ders.json "theme" alanından font_head, font_body ve style okur (render2, notes2, exam_paper).
 Önizleme görselleri web/public/temalar/*.png; temalar değişince `cd server && python -m scripts.tema_onizleme` ile yeniden üretilir.
 
+## Hocanın kendi kuralları
+
+- Ders profilinde "Kendi kurallarınız" bölümü: üç örnek kural (sunum, anlatım notu, sınav) tek tıkla eklenir, hoca kendi kuralını da yazar. Kurallar `profile.rules` listesinde durur (en çok 20 kural, kural başına 300 karakter).
+- `profile.rules_block()` kuralları haftalık sunum ve anlatım notu (`prompts.build_writer`), sınav ve quiz (`sinav_prompts.build_writer`) ve proje/ödev (`odev.build_user`) talimatlarına ekler. Dosya biçimi ve olgu doğruluğu kuralları önce gelir; çıktıyla ilgisi olmayan kural atlanır.
+- Kurallar kaydedildikten sonraki üretimlere uygulanır; önceki haftalar yeniden hazırlanınca değişir.
+
 ## Hazır komutlar
 
 Haftalar ve Sınavlar ekranında her hazır sürümün altında "Hazır komutlar" açılır (server/app/komutlar.py, migration 0018 command_runs).

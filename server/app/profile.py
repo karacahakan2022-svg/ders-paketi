@@ -9,6 +9,10 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 
+RULES_MAX = 20      # bir derste en çok kural
+RULE_MAX = 300      # bir kuralın en çok karakteri
+
+
 class LearningOutcome(BaseModel):
     tr: str = ""
     en: str = ""
@@ -66,6 +70,9 @@ class CourseProfile(BaseModel):
     textbook: str = ""
     references: str = ""
     style_notes: str = ""               # hocanın üslup tercihleri, reddettiği kalıplar
+    # Hocanın kendi kuralları: her üretimde (sunum, anlatım notu, sınav, quiz, ödev) modele verilir.
+    # Hoca örneklerden seçer ya da kendisi yazar (Hakan, 2026-12-15).
+    rules: list[Annotated[str, Field(max_length=RULE_MAX)]] = Field(default_factory=list, max_length=RULES_MAX)
     # Kurum ve format: ders hangi üniversite/fakülte/bölümün formatıyla üretilir.
     institution_id: str | None = None
     faculty_id: str | None = None
@@ -103,6 +110,18 @@ def resolve_settings(p: CourseProfile, name_en: str = "") -> dict:
         "refs_placement": "son_sayfa",
     }
     return {k: (v if getattr(p, k) == "oto" else getattr(p, k)) for k, v in auto.items()}
+
+
+def rules_block(profile: dict) -> str:
+    """Hocanın kendi kurallarını model talimatına eklenecek bölüm olarak verir; kural yoksa boş."""
+    rules = [r.strip() for r in (profile.get("rules") or []) if isinstance(r, str) and r.strip()]
+    if not rules:
+        return ""
+    return (
+        "ÖĞRETİM ELEMANININ KURALLARI (bu dersteki her üretimde uy; bu çıktıyla ilgisi olmayan kuralı atla; "
+        "dosya biçimi ve olguların doğruluğu kurallarıyla çelişirse onlar önce gelir):\n"
+        + "\n".join(f"- {r}" for r in rules) + "\n"
+    )
 
 
 def bilingual(p: CourseProfile, name_en: str = "") -> bool:
