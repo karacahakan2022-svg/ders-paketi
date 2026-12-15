@@ -55,6 +55,52 @@ def colon_findings(text):
             out.append(f"iki noktadan sonra tam cümle küçük harfle başlıyor: '{seg[:40]}…' (büyük harfle başlar)")
     return out
 
+# K-011 (Ders Paketi, 2026-12-15): Türkçe yazım ve noktalama seti. Kaynak app/data/turkce_yazim.json; iş klasöründe
+# build2/ altına kopyalanır (hafta.Workspace). Dosya yoksa (araç kutusu tek başına) bu denetim atlanır.
+import json as _json
+_YZ = None
+for _p in (os.path.join(os.path.dirname(__file__), "turkce_yazim.json"),
+           os.path.join(os.path.dirname(__file__), "..", "..", "app", "data", "turkce_yazim.json")):
+    if os.path.exists(_p):
+        _YZ = _json.load(open(_p, encoding="utf-8")); break
+_W = "A-Za-zÇĞİÖŞÜçğıöşüâîû"
+# BAD_TR'de zaten olanlar ikinci kez sayılmaz
+_SKIP = {"dahil"}
+SIK = {k: v for k, v in (_YZ or {}).get("sik_yanlislar", {}).items() if v and k not in _SKIP}
+SIK_RE = [(re.compile(rf"(?<![{_W}]){re.escape(k)}(?![{_W}])", re.I if k == k.lower() else 0), k, v) for k, v in SIK.items()]
+BUYUK_RE = [(re.compile(rf"(?<![{_W}]){re.escape(k)}(?![{_W}])"), k, v) for k, v in (_YZ or {}).get("sik_yanlislar_buyuk", {}).items()]
+KURUM_KESME = re.compile(r"\b(Kurumu|Kurulu|Bakanlığı|Üniversitesi|Başkanlığı|Müdürlüğü|Odası|Birliği|Derneği|Vakfı|Ajansı|Bankası|Şirketi|Meclisi|Komisyonu)'")
+SAYI_EKI = re.compile(rf"(?<![{_W}\d.,])(\d+)(da|de|ta|te|dan|den|tan|ten|lerde|larda|lerin|ların|ler|lar|nın|nin|nun|nün|ın|in|un|ün|ye|ya|dır|dir|tır|tir|dur|dür|tur|tür)(?![{_W}])")
+SIRA = re.compile(r"\d\.'?(?:inci|ıncı|uncu|üncü|nci|ncı|ncu|ncü)")
+BOSLUK = re.compile(r"(\S+)\s+([,.;:])(?=\s|$)")
+# yalnız tek sözcüklü sıralamada ("bakım, onarım, ve depolama"); ara sözü kapatan virgül ("boya, yani antifouling, ve") yakalanmaz
+BAGLAC_VIRGUL = re.compile(rf"(?<![{_W}])[{_W}]+, [{_W}]+, (ve|veya|ya da)\s")
+PARANTEZ_EKI = re.compile(rf"\)'[{_W}]+")
+
+def yazim_findings(text):
+    if _YZ is None: return []
+    out = []
+    low = text
+    for rx, k, v in SIK_RE:
+        for m in rx.finditer(low):
+            out.append(f"yazım (K-011): '{m.group(0)}' yerine '{v}'")
+    for rx, k, v in BUYUK_RE:
+        if rx.search(text): out.append(f"yazım (K-011): '{k}' büyük harfle yazılır: '{v}'")
+    for m in KURUM_KESME.finditer(text):
+        out.append(f"yazım (K-011): kurum adına gelen ek kesmesiz yazılır: '{m.group(0)}…'")
+    for m in SAYI_EKI.finditer(text):
+        out.append(f"yazım (K-011): sayıya gelen ek kesmeyle ayrılır: '{m.group(0)}' ({m.group(1)}'{m.group(2)})")
+    for m in SIRA.finditer(text):
+        out.append(f"yazım (K-011): sıra sayısında nokta ile ek birlikte: '{m.group(0)}'")
+    for m in BOSLUK.finditer(text):
+        out.append(f"yazım (K-011): noktalama işaretinden önce boşluk: '{m.group(1)} {m.group(2)}'")
+    for m in BAGLAC_VIRGUL.finditer(text):
+        out.append(f"yazım (K-011): '{m.group(1)}' bağlacından önce virgül konmaz")
+    if "—" in text: out.append("yazım (K-011): Türkçe metinde uzun çizgi (—) kullanılmaz; ara söz virgülle ya da parantezle")
+    for m in PARANTEZ_EKI.finditer(text):
+        out.append(f"yazım (K-011): ek parantezden sonra yazılmaz: '{m.group(0)}' (eki parantezden önceki sözcüğe getir)")
+    return out
+
 def nums(text, lang):
     t = text
     if lang == "tr":
@@ -130,7 +176,8 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
             if hit(pat, nlow): warn(f"slide {i} {lang} forbidden phrase '{pat.strip()}' in notes")
         if "?" in vis: warn(f"slide {i} {lang} question mark on slide")
         if lang == "tr":
-            for f in dict.fromkeys(month_findings(vis + " " + s["notes"]) + colon_findings(vis + " " + s["notes"])): warn(f"slide {i} tr {f}")
+            _t = vis + " " + s["notes"]
+            for f in dict.fromkeys(month_findings(_t) + colon_findings(_t) + yazim_findings(_t)): warn(f"slide {i} tr {f}")
         for item in s["visible"]:
             for sent in re.split(r"(?<=[.!])\s+", item):
                 wc = len(sent.split())

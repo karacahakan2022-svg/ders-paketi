@@ -66,3 +66,9 @@ Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar;
 İki kavramı yan yana koyan "X'i Y'den ayırmaktadır" cümlesi bir şey söylemiyorsa yazılmaz; yerine ne yapıldığı yazılır. Örnek: "Yatırımcı geri alınamayan harcamayı baştan yapmakta, ertelenebilen harcamayı talep geldikçe yapmaktadır."
 
 Uygulandığı yerler: `prompts.ORTAK_YAZIM`; hakem brifi kural 6.
+
+## K-011 · Türkçe yazım ve noktalama seti (2026-12-15, Hakan)
+
+Uygulamanın ürettiği bütün Türkçe metinler TDK Yazım Kılavuzu'na göre yazılır. Hakan'ın yazım kararları (K-002, K-003, K-004, K-008, K-009, K-010) bu setin parçasıdır ve TDK'den ayrıldıkları yerde geçerlidir. Set 37 kuraldan ve sık yanlış yazılan sözcükler listesinden oluşur; kategoriler: büyük harf, kesme işareti, bitişik ve ayrı yazım, sayılar, kısaltmalar, noktalama, sözcük yazımı, anlatım. Kuralların tam listesi `docs/turkce-yazim-kurallari.md`.
+
+Uygulandığı yerler: tek kaynak `server/app/data/turkce_yazim.json`; model talimatı `prompts.TURKCE_YAZIM` (`prompts.SYSTEM`, `sinav_prompts.WRITER` ve `OPEN_WRITER`, `odev.SYSTEM`); otomatik denetim `toolkit/build2/check2.py` (`yazim_findings`: sık yanlışlar, dil adının küçük harfi, kurum adında kesme, sayıya gelen ekte kesme, sıra sayısı, noktalamadan önce boşluk, sıralamada "ve" önünde virgül, uzun çizgi, parantezden sonra ek); hakem brifi hafta kural 7, sınav kural 9.

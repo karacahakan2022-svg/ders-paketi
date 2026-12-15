@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from .profile import rules_block
-from .prompts import ORTAK_YAZIM, TARAFSIZ_ANLATIM
+from .prompts import ORTAK_YAZIM, TARAFSIZ_ANLATIM, TURKCE_YAZIM
 
 WRITER = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının çoktan seçmeli sınav sorularını yazıyorsun.
@@ -27,7 +27,7 @@ SORU KURALLARI
 - Aynı bilgi iki soruda sorulmaz. Haftaya düşen soru sayısına uyulur; sorular haftanın farklı sayfalarına yayılır.
 - Türkçe metin akademik ve sade; soru işareti yalnız kökün sonunda. İngilizce metin aynı olguları ve rakamları taşır (1,500 / 2.66 biçimi), İngiliz yazımı.
 
-""" + TARAFSIZ_ANLATIM + ORTAK_YAZIM + """
+""" + TARAFSIZ_ANLATIM + ORTAK_YAZIM + TURKCE_YAZIM + """
 
 YANIT: Yalnız JSON dizisi yaz, kod çiti ya da açıklama yok. Her eleman:
 {"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "uygulama", "difficulty": "orta", "numeric": false,
@@ -126,7 +126,7 @@ SORU KURALLARI
 - Aynı bilgi iki soruda sorulmaz; çoktan seçmeli sorularla aynı kural sorulmaz. Haftaya düşen soru sayısına uyulur.
 - Türkçe akademik ve sade; İngilizce metin aynı olguları ve rakamları taşır, İngiliz yazımı.
 
-""" + TARAFSIZ_ANLATIM + ORTAK_YAZIM + """
+""" + TARAFSIZ_ANLATIM + ORTAK_YAZIM + TURKCE_YAZIM + """
 YANIT: Yalnız JSON dizisi, kod çiti ya da açıklama yok. Her eleman:
 {"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "analiz", "lines": 8, "key_terms_tr": "...",
  "stem_tr": "...", "answer_tr": "...", "stem_en": "...", "answer_en": "...",

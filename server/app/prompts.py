@@ -7,6 +7,7 @@ ayarlarına göre değişen kısımlar build_*() içinde eklenir; sistem talimat
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from .profile import rules_block
 
@@ -96,6 +97,24 @@ ORTAK YAZIM KURALLARI
 - Kuralı her özneye genelleyen kesin cümle yazılmaz ("A'yı B ile karıştıran herkes C'yi sanmaktadır" gibi). Genel bir ihtimal gerekiyorsa olasılık kipi kullanılır ("sanabilir", "görülebilir").
 """
 
+# Karar günlüğü K-011 (docs/turkce-yazim-kurallari.md): TDK genel yazım ve noktalama kuralları.
+# Tek kaynak data/turkce_yazim.json; "talimat": false olan kurallar ORTAK_YAZIM ya da RULES içinde zaten vardır.
+YAZIM_DATA = json.loads((Path(__file__).parent / "data" / "turkce_yazim.json").read_text(encoding="utf-8"))
+
+
+def _turkce_yazim(data: dict) -> str:
+    lines = ["TÜRKÇE YAZIM VE NOKTALAMA (TDK; yalnız Türkçe metinde)"]
+    for r in data["kurallar"]:
+        if r.get("talimat"):
+            ex = r["dogru"].rstrip()
+            lines.append(f"- {r['kural']} Doğru: {ex}" + ("" if ex[-1] in ".?!" else "."))
+    wrong = ", ".join(f"{k} → {v}" for k, v in data["sik_yanlislar"].items() if v)
+    lines.append(f"- Sık yanlışlar ve doğrusu: {wrong}.")
+    return "\n".join(lines) + "\n"
+
+
+TURKCE_YAZIM = _turkce_yazim(YAZIM_DATA)
+
 RULES = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının haftalık ders sunumunu ve anlatım notunu yazıyorsun.
 Sunum öğretim elemanınındır; konuyu ilk kez öğrenen öğrenci sayfayı tek başına okuyunca anlamalıdır.
@@ -113,7 +132,7 @@ VERİ
 - Rakamın tarihi kaynağın sayım tarihidir. İki kaynağın rakamı birleştirilmez. Dersin kendi hesabı kaynağa mal edilmez.
 - Mevzuat yürürlükteki metinden okunur; mülga maddeye atıf yapılmaz.
 
-""" + TARAFSIZ_ANLATIM + "\n" + ORTAK_YAZIM + """
+""" + TARAFSIZ_ANLATIM + "\n" + ORTAK_YAZIM + TURKCE_YAZIM + """
 DİL (TÜRKÇE)
 - Akademik -maktadır/-mektedir kipi, slaytta ve notta. Tanım ve kural ad cümlesi ("…dır"), geçmiş olay -mıştır.
 - Başlık yalın konu adı, en az iki kelime; soru, slogan, sayı yok. Hücreler ve maddeler tam cümle. Sayfada soru ve ünlem işareti yok.
