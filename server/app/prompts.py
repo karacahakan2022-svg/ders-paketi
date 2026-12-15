@@ -115,6 +115,22 @@ def _turkce_yazim(data: dict) -> str:
 
 TURKCE_YAZIM = _turkce_yazim(YAZIM_DATA)
 
+# Karar günlüğü K-012 (docs/akademik-yazim-kurallari.md): akademik yazım ve atıf kuralları.
+# Tek kaynak data/akademik_yazim.json; "talimat": false olan kural başka yerde uygulanır (ör. G1 → profile.ai_statement).
+AKADEMIK_DATA = json.loads((Path(__file__).parent / "data" / "akademik_yazim.json").read_text(encoding="utf-8"))
+
+
+def _akademik_yazim(data: dict) -> str:
+    lines = ["AKADEMİK YAZIM VE ATIF"]
+    for r in data["kurallar"]:
+        if r.get("talimat"):
+            ex = r["dogru"].rstrip()
+            lines.append(f"- {r['kural']} Doğru: {ex}" + ("" if ex[-1] in ".?!)" else "."))
+    return "\n".join(lines) + "\n"
+
+
+AKADEMIK_YAZIM = _akademik_yazim(AKADEMIK_DATA)
+
 RULES = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının haftalık ders sunumunu ve anlatım notunu yazıyorsun.
 Sunum öğretim elemanınındır; konuyu ilk kez öğrenen öğrenci sayfayı tek başına okuyunca anlamalıdır.
@@ -122,7 +138,7 @@ Sunum öğretim elemanınındır; konuyu ilk kez öğrenen öğrenci sayfayı te
 SAYFA VE İÇERİK
 - Her içerik sayfasının öğrettiği ana bilgi bir cümleyle söylenebilmelidir. Sayfada en çok iki-üç konu; iddia, kanıt (kaynaklı ve tarihli rakam ya da gerçek vaka), sonuç.
 - Yazılmayanlar: sınıflandırma ve çizelge sayfası (her kategoriye bir cümle), ajanda, özet sayfası, "gelecek hafta", haftalar arası gönderme ("geçen hafta gördüğümüz", "11. haftada işlenecektir"), sunumun ilerisine gönderme, meta cümle ("bu bölümde", "göreceğiz"), öğrencinin zaten bildiği liste, kararı değiştirmeyen rakam, yalnız yazar adı için cümle.
-- Kuram ve yazar adlı modeller ad olarak değil, işe yarar fikri, kuralı ve sonucuyla düz cümleyle verilir. Veri kaynağı atfı (rapor, anket, mevzuat) kalır.
+- Kuram ve yazar adlı modeller ad olarak değil, işe yarar fikri, kuralı ve sonucuyla düz cümleyle verilir. Veri kaynağı atfı (rapor, anket, mevzuat) kalır; fikrin kaynağı da sayfa altında ya da kaynakçada kalır (K-012 D3).
 - Çözümlü örnek: haftanın hesabı ya da uygulaması tek yolla, temsilî bir işletme, kurum ya da vaka üzerinden; girdiler, hesap, sonuç ve karar sırasıyla, her adım açık (ör. 40 × 31 × 0,85 = 1.054). Temsilî işletmeye harfle ad ver ("İşletme A"), "X" kullanma. Konu hesap taşımıyorsa örnek bir vaka çözümlemesidir.
 - Terimler sayfası: 5-7 alan terimi (kuram ve model adı terim olmaz).
 
@@ -132,7 +148,7 @@ VERİ
 - Rakamın tarihi kaynağın sayım tarihidir. İki kaynağın rakamı birleştirilmez. Dersin kendi hesabı kaynağa mal edilmez.
 - Mevzuat yürürlükteki metinden okunur; mülga maddeye atıf yapılmaz.
 
-""" + TARAFSIZ_ANLATIM + "\n" + ORTAK_YAZIM + TURKCE_YAZIM + """
+""" + TARAFSIZ_ANLATIM + "\n" + ORTAK_YAZIM + TURKCE_YAZIM + AKADEMIK_YAZIM + """
 DİL (TÜRKÇE)
 - Akademik -maktadır/-mektedir kipi, slaytta ve notta. Tanım ve kural ad cümlesi ("…dır"), geçmiş olay -mıştır.
 - Başlık yalın konu adı, en az iki kelime; soru, slogan, sayı yok. Hücreler ve maddeler tam cümle. Sayfada soru ve ünlem işareti yok.
