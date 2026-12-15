@@ -101,6 +101,42 @@ def yazim_findings(text):
         out.append(f"yazım (K-011): ek parantezden sonra yazılmaz: '{m.group(0)}' (eki parantezden önceki sözcüğe getir)")
     return out
 
+# K-012 (Ders Paketi, 2026-12-15): akademik yazım ve atıf. Kaynak app/data/akademik_yazim.json ("denetim" alanı).
+_SI_YANLIS = {"gr": "g", "grs": "g", "mt": "m", "mtr": "m", "Kg": "kg", "KG": "kg", "Km": "km", "KM": "km", "Cm": "cm", "Mm": "mm"}
+SI_YANLIS = re.compile(rf"(?<![{_W}])(\d+(?:[.,]\d+)?)\s?({'|'.join(_SI_YANLIS)})\.?(?![{_W}])")
+SI_BITISIK = re.compile(rf"(?<![{_W}\d.,])(\d+(?:,\d+)?)(km|kg|cm|mm|m|g|ha)(?![{_W}'’])")
+BIRINCI_SAHIS = re.compile(rf"(?<![{_W}])(ben|bence|bana göre|kanımca|kanaatimce|düşünüyorum|inanıyorum|savunuyorum|öneriyorum)(?![{_W}])", re.I)
+# kısa atıf parantezi: (Ad & Ad, 2020) ya da (Ad et al., 2020)
+ATIF_AMP = re.compile(r"\([^()]*\b[A-ZÇĞİÖŞÜ][^()]*?\s(&|et al\.)\s?[^()]*\d{4}[a-z]?[^()]*\)")
+TABLO_BETIM = re.compile(r"\b(Tablo|Şekil)\s+\d+(?:\.\d+)?\s+[^.]{0,80}?(göstermektedir|vermektedir|sunmaktadır|özetlemektedir|ortaya koymaktadır)")
+KISALTMA_ACILIM = re.compile(rf"([A-ZÇĞİÖŞÜ][{_W}]+(?:\s+[{_W}]+){{0,5}})\s+\(([A-ZÇĞİÖŞÜ]{{2,8}})\)")
+
+def akademik_findings(text, slide_text=None):
+    """text: slayt + not; slide_text: yalnız slayt (birinci şahıs denetimi notta yapılmaz, A1)."""
+    out = []
+    for m in SI_YANLIS.finditer(text):
+        out.append(f"akademik (K-012 C4): '{m.group(0).strip()}' yerine '{m.group(1)} {_SI_YANLIS[m.group(2)]}' (SI sembolü)")
+    for m in SI_BITISIK.finditer(text):
+        out.append(f"akademik (K-012 C4): birim sayıdan boşlukla ayrılır: '{m.group(0)}' ({m.group(1)} {m.group(2)})")
+    for m in BIRINCI_SAHIS.finditer(slide_text if slide_text is not None else text):
+        out.append(f"akademik (K-012 A1): slaytta birinci tekil şahıs: '{m.group(0)}'")
+    for m in ATIF_AMP.finditer(text):
+        bad = " ve ".join(f"'{t}'" for t in ("&", "et al.") if t in m.group(0))
+        out.append(f"akademik (K-012 D5): Türkçe atıfta {bad} yazılmaz ('ve' ya da 'vd.'): '{m.group(0)[:60]}'")
+    for m in TABLO_BETIM.finditer(text):
+        out.append(f"akademik (K-012 E3): tablo ya da şekil betimlenmez, parantezle anılır: '{m.group(0)[:60]}…'")
+    seen = {}
+    for m in KISALTMA_ACILIM.finditer(text):
+        ab, long_ = m.group(2), m.group(1).strip()
+        words = long_.split()
+        # açılım, kısaltmanın harf sayısı kadar sondan sözcük (TÜİK → Türkiye İstatistik Kurumu): ilk harfleri ölç
+        long_ = " ".join(words[-len(ab):]) if len(words) >= len(ab) else long_
+        key = long_.replace("I", "ı").replace("İ", "i").lower()
+        if ab in seen and seen[ab] != key:
+            out.append(f"akademik (K-012 B3): '{ab}' iki ayrı adla açılmış: '{seen[ab]}' / '{key}'")
+        seen.setdefault(ab, key)
+    return out
+
 def nums(text, lang):
     t = text
     if lang == "tr":
@@ -177,7 +213,7 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
         if "?" in vis: warn(f"slide {i} {lang} question mark on slide")
         if lang == "tr":
             _t = vis + " " + s["notes"]
-            for f in dict.fromkeys(month_findings(_t) + colon_findings(_t) + yazim_findings(_t)): warn(f"slide {i} tr {f}")
+            for f in dict.fromkeys(month_findings(_t) + colon_findings(_t) + yazim_findings(_t) + akademik_findings(_t, vis)): warn(f"slide {i} tr {f}")
         for item in s["visible"]:
             for sent in re.split(r"(?<=[.!])\s+", item):
                 wc = len(sent.split())
