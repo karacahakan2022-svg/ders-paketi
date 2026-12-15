@@ -1532,6 +1532,7 @@ class CommandIn(BaseModel):
     command: str
     slide: int | None = Field(default=None, ge=0, le=80)
     question: int | None = Field(default=None, ge=0, le=60)
+    text: str | None = Field(default=None, max_length=120)    # "Kalıbı kaldır": reddedilen kalıp
 
 
 def _run_out(r: dict) -> dict:
@@ -1554,6 +1555,9 @@ def _start_command(course_id: str, user: User, body: CommandIn, target: str, wee
         raise HTTPException(422, "Komut için bir sayfa seçin.")
     if cmd["scope"] == "soru" and body.question is None:
         raise HTTPException(422, "Komut için bir soru seçin.")
+    text = (body.text or "").strip()
+    if cmd.get("needs_text") and len(text) < 2:
+        raise HTTPException(422, "Kaldırılacak kalıbı yazın.")
     if target == "hafta" and not db.fetchone("select 1 from public.week_drafts where course_id=%s and week=%s", (course_id, week)):
         raise HTTPException(409, "Komut haftanın sunumu üzerinde çalışır. Önce bu haftayı hazırlayın.")
     if target == "sinav" and not db.fetchone("select 1 from public.exam_drafts where course_id=%s and exam=%s", (course_id, exam)):
@@ -1567,10 +1571,11 @@ def _start_command(course_id: str, user: User, body: CommandIn, target: str, wee
         if len(busy) >= MAX_ACTIVE_JOBS:
             raise HTTPException(429, f"Aynı anda en çok {MAX_ACTIVE_JOBS} iş yürüyebilir. Biri bitince yeniden deneyin.")
         run = c.execute(
-            """insert into public.command_runs(course_id, owner_id, command, week, exam, slide, question)
-               values (%s,%s,%s,%s,%s,%s,%s) returning *""",
+            """insert into public.command_runs(course_id, owner_id, command, week, exam, slide, question, result)
+               values (%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
             (course_id, user.id, body.command, week, exam, body.slide if cmd["scope"] == "sayfa" else None,
-             body.question if cmd["scope"] == "soru" else None)).fetchone()
+             body.question if cmd["scope"] == "soru" else None,
+             Jsonb({"pattern": text} if cmd.get("needs_text") else {}))).fetchone()
         job = c.execute(
             "insert into public.jobs(course_id, owner_id, kind, week, exam, payload) values (%s,%s,'komut',%s,%s,%s) returning id::text",
             (course_id, user.id, week, exam, Jsonb({"run_id": str(run["id"])}))).fetchone()
@@ -1640,7 +1645,8 @@ def apply_command(run_id: str, body: ApplyIn, user: User = Depends(current_user)
             raise HTTPException(409, "Haftanın daha yeni bir sürümü var; komutu yeniden çalıştırın.")
         kind, week, exam = "hafta", r["week"], None
         payload = {"week": r["week"], "md": res["new_md"], "settings": res.get("settings") or {},
-                   "instruction": f"Komut: {cmd['label']}" + (f" (sayfa {r['slide'] + 1})" if r["slide"] is not None else ""),
+                   "instruction": f"Komut: {cmd['label']}" + (f" (sayfa {r['slide'] + 1})" if r["slide"] is not None else "")
+                   + (f" \"{res['pattern']}\"" if res.get("pattern") else "") + komutlar.other_weeks_note(res),
                    "command_run": str(r["id"])}
     else:
         if r["command"] == "soru_yenile" and body.choice is None:

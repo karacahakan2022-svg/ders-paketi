@@ -536,3 +536,6 @@ html { scroll-behavior: smooth; }
 .rule-share .check { display: flex; gap: 0.5rem; align-items: flex-start; }
 .rule-share .check input { margin-top: 0.2rem; }
 .rule-share .fine { margin: 0; }
+.cmd-text { display: grid; gap: 0.25rem; min-width: 16rem; }
+.cmd-other { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: var(--radius); }
+.cmd-other ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }

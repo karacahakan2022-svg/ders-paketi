@@ -60,8 +60,8 @@ export const api = {
   deleteVideo: (cid: string, w: number, id: string) => request<void>(`/api/courses/${cid}/weeks/${w}/videos/${id}`, { method: 'DELETE' }),
   commands: () => request<CommandInfo[]>('/api/commands'),
   weekSlides: (cid: string, w: number) => request<SlideRef[]>(`/api/courses/${cid}/weeks/${w}/slides`),
-  runWeekCommand: (cid: string, w: number, command: string, slide?: number) =>
-    request<CommandRun>(`/api/courses/${cid}/weeks/${w}/commands`, { method: 'POST', body: json({ command, slide }) }),
+  runWeekCommand: (cid: string, w: number, command: string, slide?: number, text?: string) =>
+    request<CommandRun>(`/api/courses/${cid}/weeks/${w}/commands`, { method: 'POST', body: json({ command, slide, text }) }),
   runExamCommand: (cid: string, exam: string, command: string, question?: number) =>
     request<CommandRun>(`/api/courses/${cid}/exams/${exam}/commands`, { method: 'POST', body: json({ command, question }) }),
   commandRun: (id: string) => request<CommandRun>(`/api/commands/${id}`),

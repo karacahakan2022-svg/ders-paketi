@@ -9,7 +9,7 @@ const RULE_MAX = 300
 // Havuza ulaşılamazsa gösterilen üç örnek: biri sunumu, biri anlatım notunu, biri sınavı etkiler.
 const RULE_EXAMPLES: { id?: string; area: string; text: string }[] = [
   { area: 'Sunum', text: "Her konuyu Türkiye'den bir örnekle anlat; rakamın kaynağını ve yılını yaz." },
-  { area: 'Anlatım notu', text: 'Anlatım notunda her sayfada öğrencilere düşünecekleri bir soru yönelt.' },
+  { area: 'Anlatım notu', text: 'Anlatım notunda her ana başlıkta öğrencinin üzerinde düşüneceği bir durumu anlat.' },
   { area: 'Sınav', text: 'Sınavda hesap gerektiren soru sayısı toplamın üçte birini geçmesin.' },
 ]
 
@@ -113,7 +113,7 @@ export function RulesSection({ rules, onChange, courseId }: { rules: string[]; o
         <label>
           Kendi kuralınızı yazın
           <textarea rows={2} maxLength={RULE_MAX} value={draft} disabled={full}
-            placeholder="Ör. Her haftanın sonunda o haftanın üç terimini tekrar et."
+            placeholder="Ör. Haftanın terimlerini ilk geçtikleri sayfada tanımla."
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); add(draft); setDraft('') } }} />
         </label>

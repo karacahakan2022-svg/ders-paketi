@@ -13,9 +13,63 @@ Uygulandığı yerler:
 - `server/app/odev.py` → `SYSTEM`: proje ve ödev metni.
 - `server/toolkit/sablon/hakem-brifi-hafta.md` (kural 5) ve `hakem-brifi-sinav.md` (kural 8): denetimde ihlal bulgu sayılır.
 
-## K-002 · Ortak kural havuzu: açık rıza, adsızlık, tarafsızlık (2026-12-15, Hakan)
+## K-002 · Ay adları ve özel adlar (2026-12-15, Hakan)
 
-Hocaların kendi kuralları, sistemi geliştirmek için ortak bir havuzda toplanır. Havuza yalnız hocanın hesabında açık rıza verdiği kurallar girer; rıza varsayılan olarak kapalıdır ve her an geri alınabilir, geri alınınca katkılar silinir. Havuzda hocanın adı, kurumu ve dersi tutulmaz, yalnız dersin geniş alanı tutulur. Kişisel bilgi (ad, e-posta, telefon, kimlik no, bağlantı) ya da kuruma özel bilgi (üniversite, fakülte, bölüm, ders kodu, kurum formu) içeren kural havuza alınmaz. K-001'e aykırı kural havuza alınmaz. Bir kural en az üç ayrı hocada görülmeden başka hocalara önerilmez. Çok yaygın kurallar kendiliğinden varsayılan talimata girmez; karar günlüğüne yeni numarayla yazılarak alınır.
+Ay adları ve özel adlar her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a.
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM` (sunum, not, özet, İngilizce eş, hazır komutlar), `sinav_prompts.WRITER` ve `OPEN_WRITER`, `odev.SYSTEM`; otomatik denetim `toolkit/build2/check2.py` (`month_findings`: eki kesmesiz ay adı; sayı ya da başka ay yanında küçük harfli ay adı). Denetim bulgusu düzeltme turuna girer.
+
+## K-003 · Blok sonu ve genelleme (2026-12-15, Hakan)
+
+Bir bloğun son cümlesi sonuç taşır; sonuç önceki rakam ve olgudan çıkar. Kuralı her özneye genelleyen cümle ("şunu karıştıran şunu sanmaktadır") yazılmaz; genel bir ihtimal gerekiyorsa "sanabilir" kipi kullanılır. Cümleler akışta, okunabilir ve nettir.
+
+Uygulandığı yerler: `prompts.RULES` (DİL), `prompts.ORTAK_YAZIM`; hakem brifi kural 6.
+
+## K-004 · Doğru ad (2026-12-15, Hakan)
+
+Konu ne ise o yazılır; üst alanın, komşu alanın ya da genel sektörün adı onun yerine geçmez (ör. yat siparişi ve satışı "yat piyasası"dır; konut satışı "konut piyasası"dır).
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar; hakem brifi kural 6.
+
+## K-005 · Fotoğraf sayfaları (2026-12-15, Hakan)
+
+Her fotoğraf kendi sayfasında, büyük ve tek başlıkla (iki dilli sunumda "TR başlık / EN title") yer alır. Fotoğraf iki dilde tekrarlanmaz. Altına başka not yazılmaz: fotoğrafçı, takma ad, lisans ve site adı yoktur; bunlar yalnız kaynak kaydında (`week_photos.source_note`) tutulur.
+
+Uygulandığı yer: `server/app/fotograf.py` (`caption_line`, `apply`).
+
+## K-006 · Küçük PDF (2026-12-15, Hakan)
+
+Gömülü fotoğraflar yeniden kodlanır: uzun kenar 1150 piksel, JPEG kalite 72. Hedef sayfa başına yaklaşık 50 KB.
+
+Uygulandığı yerler: `fotograf.embed_copy` (sunuma giren kopya; yüklenen asıl dosya değişmez), `erisilebilirlik.pdf_filter` (sunum PDF'inde JPEG kalite 72, 150 dpi üstü küçültülür). Deneme: 3 sayfalık, tam sayfa fotoğraflı deste eski ayarla 1,0 MB, yeni ayarla 63 KB.
+
+## K-007 · Düzeltme turunda tarama (2026-12-15, Hakan)
+
+Hoca bir kalıbı reddederse kalıp bütün haftalarda aranır; yalnız istenen hafta düzeltilir, kalıbın geçtiği öteki haftalar sonraki tur için kayda geçer.
+
+Uygulandığı yerler: hazır komut "Kalıbı kaldır" (`komutlar.COMMANDS["kalip_kaldir"]`, `pattern_hits`, `other_weeks_note`); önizlemede öteki haftalar listelenir, uygulanınca kayıt hafta sürümünün talimatına ve karar günlüğüne yazılır.
+
+## K-008 · Cümle içi virgül (2026-12-15, Hakan)
+
+Özne ile yüklemin arasına giren belirteç ya da nesne öbeği okumayı zorlaştırıyorsa özneden sonra virgül konur; özneden sonraki ad özneyle tamlama gibi okunabiliyorsa virgül zorunludur. Doğrusu: "Marina, fiyatı 8 hafta sonu gecesinde 180 euroya çıkarmakta, 23 hafta içi gecesinde 140 euroya indirmektedir." Virgülsüz "Marina fiyatı …" tamlama olarak ("marinanın fiyatı") okunur.
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar (sunum, not, özet, sınav, ödev, hazır komutlar); hakem brifi kural 6.
+
+## K-009 · İki noktadan sonra büyük harf (2026-12-15, Hakan)
+
+İki noktadan sonra tam bir cümle geliyorsa cümle büyük harfle başlar. Yanlış: "Dalgakıran aşamalı yapılamamaktadır: dalgakıran bütün havuzu bir kerede korumaktadır." Doğru: "… yapılamamaktadır: Dalgakıran bütün havuzu bir kerede korumaktadır." Sunum, anlatım notu, özet ve belgelerin hepsinde geçerlidir.
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar; otomatik denetim `check2.py` (`colon_findings`: iki noktadan sonra küçük harfle başlayan, yüklemle biten en az dört kelimelik cümle bulgu olur).
+
+## K-010 · Anlamsız "ayırmaktadır" cümlesi (2026-12-15, Hakan)
+
+İki kavramı yan yana koyan "X'i Y'den ayırmaktadır" cümlesi bir şey söylemiyorsa yazılmaz; yerine ne yapıldığı yazılır. Örnek: "Yatırımcı geri alınamayan harcamayı baştan yapmakta, ertelenebilen harcamayı talep geldikçe yapmaktadır."
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM`; hakem brifi kural 6.
+
+## K-013 · Ortak kural havuzu: açık rıza, adsızlık, tarafsızlık (2026-12-15, Hakan)
+
+Hocaların kendi kuralları, sistemi geliştirmek için ortak bir havuzda toplanır. Havuza yalnız hocanın hesabında açık rıza verdiği kurallar girer; rıza varsayılan olarak kapalıdır ve her an geri alınabilir, geri alınınca katkılar silinir. Havuzda hocanın adı, kurumu ve dersi tutulmaz, yalnız dersin geniş alanı tutulur. Kişisel bilgi (ad, e-posta, telefon, kimlik no, bağlantı) ya da kuruma özel bilgi (üniversite, fakülte, bölüm, ders kodu, kurum formu) içeren kural havuza alınmaz. K-001'e aykırı kural ve temel yazım kurallarıyla (K-002 sonrası) çelişen kural havuza alınmaz. Bir kural en az üç ayrı hocada görülmeden başka hocalara önerilmez. Çok yaygın kurallar kendiliğinden varsayılan talimata girmez; karar günlüğüne yeni numarayla yazılarak alınır.
 
 Uygulandığı yerler:
 - `server/app/kural_havuzu.py` → `screen` (kural tabanlı süzgeç), `REVIEW_SYSTEM` (model süzgeci), `K_MIN`, `sync_user`, `set_consent`.

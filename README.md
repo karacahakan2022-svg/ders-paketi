@@ -175,7 +175,7 @@ Araç kutusu ders.json "theme" alanından font_head, font_body ve style okur (re
 - `profile.rules_block()` kuralları haftalık sunum ve anlatım notu (`prompts.build_writer`), sınav ve quiz (`sinav_prompts.build_writer`) ve proje/ödev (`odev.build_user`) talimatlarına ekler. Dosya biçimi ve olgu doğruluğu kuralları önce gelir; çıktıyla ilgisi olmayan kural atlanır.
 - Kurallar kaydedildikten sonraki üretimlere uygulanır; önceki haftalar yeniden hazırlanınca değişir.
 
-## Ortak kural havuzu (K-002)
+## Ortak kural havuzu (K-013)
 
 Hocaların kuralları, açık rızayla, adsız ve kategorilere ayrılmış olarak bir havuzda toplanır; sık kullanılanlar başka hocalara öneri olur (`server/app/kural_havuzu.py`, migration 0021).
 
@@ -187,6 +187,10 @@ Hocaların kuralları, açık rızayla, adsız ve kategorilere ayrılmış olara
 - **Öneri eşiği**: bir hoca kuralı en az 3 ayrı hocada görülmeden kimseye gösterilmez (`K_MIN`). Havuz boşken `server/app/data/kural_havuzu.json`'daki 33 derleme kural önerilir (açılışta yüklenir; yöneticinin gizlediğine dokunmaz).
 - **Ekran**: profilde "Kendi kurallarınız" bölümü kategori düğmeleriyle havuz önerilerini gösterir (`GET /api/courses/{id}/rule-suggestions`); "Ekle" sayacı `POST /api/rule-pool/{id}/adopted` (kimlik tutulmaz).
 - **Algoritmayı geliştirme**: `GET /api/admin/rule-pool` her kuralın hoca sayısını, alanlara dağılımını, eklenme sayısını ve 25+ hocadaki kurallar için "varsayılana aday" bayrağını verir; `PATCH /api/admin/rule-pool/{id}` gizler, kategori ya da metni düzeltir. Aday kural, karar günlüğüne yeni numarayla yazılarak varsayılan talimata alınır (kendiliğinden alınmaz).
+
+## Ortak içerik kuralları (K-002 … K-010)
+
+Bütün derslerde geçerli yazım ve çıktı kuralları `docs/karar-gunlugu.md` içinde numaralıdır: ay adları ve özel adlar (K-002, otomatik denetimde de), blok sonu ve genelleme (K-003), doğru ad (K-004), tek başlıklı fotoğraf sayfası (K-005), küçük PDF (K-006: gömülü fotoğraf 1150 piksel, JPEG 72), "Kalıbı kaldır" komutuyla bütün haftalarda tarama (K-007), cümle içi virgül (K-008), iki noktadan sonra tam cümlede büyük harf (K-009, otomatik denetimde de), bir şey söylemeyen "ayırmaktadır" cümlesi yazılmaz (K-010).
 
 ## Hazır komutlar
 

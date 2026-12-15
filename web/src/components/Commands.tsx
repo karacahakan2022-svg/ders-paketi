@@ -16,6 +16,7 @@ export function Commands({ courseId, target, week, exam, questions = 0, onApplie
   const [cmd, setCmd] = useState('')
   const [slide, setSlide] = useState(2)
   const [question, setQuestion] = useState(0)
+  const [text, setText] = useState('')
   const [run, setRun] = useState<CommandRun | null>(null)
   const [choice, setChoice] = useState<number | null>(null)
   const [err, setErr] = useState('')
@@ -47,7 +48,7 @@ export function Commands({ courseId, target, week, exam, questions = 0, onApplie
     setErr(''); setChoice(null)
     try {
       const r = target === 'hafta'
-        ? await api.runWeekCommand(courseId, week!, cmd, info?.scope === 'sayfa' ? slide : undefined)
+        ? await api.runWeekCommand(courseId, week!, cmd, info?.scope === 'sayfa' ? slide : undefined, info?.text_label ? text.trim() : undefined)
         : await api.runExamCommand(courseId, exam!, cmd, info?.scope === 'soru' ? question : undefined)
       setRun(r); poll(r.id)
     } catch (e) { setErr((e as Error).message) }
@@ -88,13 +89,19 @@ export function Commands({ courseId, target, week, exam, questions = 0, onApplie
             </select>
           </label>
         )}
-        <button type="button" className="quiet" disabled={!cmd || !!working} onClick={start}>Önizle</button>
+        {info?.text_label && (
+          <label className="cmd-text">{info.text_label}
+            <input value={text} maxLength={120} placeholder="ör. önemli bir rol oynamaktadır" onChange={(e) => setText(e.target.value)} />
+          </label>
+        )}
+        <button type="button" className="quiet" disabled={!cmd || !!working || (!!info?.text_label && text.trim().length < 2)} onClick={start}>Önizle</button>
         <button type="button" className="link" onClick={() => { setOpen(false); setRun(null) }}>Kapat</button>
       </div>
       {info && <p className="fine">{info.scope === 'hafta' ? 'Bütün haftaya uygulanır.' : info.scope === 'sinav' ? 'Bütün sınava uygulanır.' : ''} Aynı turda eşlenen: {info.syncs}. Önce önizleme gelir; uygularsanız yeni sürüm hazırlanır. Kredi düşmez.</p>}
       {working && <p className="running" role="status">{run!.label}: {run!.job?.step || 'sırada'}…</p>}
       {run?.job?.status === 'hata' && <p className="error">Komut çalışmadı: {run.job.error}</p>}
       {run?.status === 'degisiklik_yok' && <p className="fine">{run.label}: değişiklik önerilmedi.</p>}
+      {run?.result.other_weeks && run.status !== 'kuyrukta' && <OtherWeeks run={run} />}
       {run?.status === 'rapor' && <BlindReport run={run} />}
       {run?.status === 'onizleme' && (
         <>
@@ -132,6 +139,18 @@ function parts(md: string) {
 }
 
 // Karşı tarafta bulunmayan satırları (not için cümleleri) işaretler.
+// K-007: kalıp bütün haftalarda aranır; yalnız bu hafta düzeltilir, öteki haftalar sonraki tur için kayda geçer.
+function OtherWeeks({ run }: { run: CommandRun }) {
+  const ow = run.result.other_weeks ?? []
+  if (!ow.length) return <p className="fine">"{run.result.pattern}" öteki haftalarda geçmiyor.</p>
+  return (
+    <div className="cmd-other" role="note">
+      <p className="fine">"{run.result.pattern}" öteki haftalarda da geçiyor. Yalnız bu hafta düzeltilir; aşağıdakiler karar günlüğüne kaydedilir, o haftayı açıp aynı komutla düzeltebilirsiniz.</p>
+      <ul>{ow.map((w) => <li key={w.week}><strong>{w.week}. hafta</strong> ({w.count} yerde): {w.slides.join(', ')}</li>)}</ul>
+    </div>
+  )
+}
+
 function Marked({ text, other, sentences = false }: { text: string; other: string; sentences?: boolean }) {
   if (!text) return <pre>—</pre>
   const split = (t: string) => sentences ? t.split(/(?<=[.!?])\s+/) : t.split('\n')

@@ -56,7 +56,7 @@ COMMANDS: dict[str, dict] = {
         "syncs": "Rakamın geçtiği not"},
     "cozumlu_ornek": {
         "label": "Çözümlü örnek ekle", "target": "hafta", "scope": "sayfa",
-        "rule": "Seçilen sayfanın kuralını temsilî bir kurum (\"Marina A\" gibi harfle adlandırılır) üzerinden hesaplayan "
+        "rule": "Seçilen sayfanın kuralını temsilî bir kurum (\"İşletme A\" gibi harfle adlandırılır) üzerinden hesaplayan "
                 "\"Örnek n.k\" sayfasını seçilen sayfanın hemen ardına ekle: girdiler, hesap, sonuç ve karar sırasıyla, her adım "
                 "açık (ör. 40 × 31 × 0,85 = 1.054). Seçilen sayfayı olduğu gibi koru; yanıtta seçilen sayfa ve yeni sayfa birlikte yer alır.",
         "syncs": "Hesap denetimi"},
@@ -65,6 +65,15 @@ COMMANDS: dict[str, dict] = {
         "rule": "Her terim, kısaltma ve kurumu destede ilk geçtiği yerde parantezle aç; ders sözlüğündeki sektör Türkçesini kullan. "
                 "\"Bölümün terimleri\" sayfası destedeki terimlerle uyuşsun.",
         "syncs": "Terimler sayfası"},
+    # K-007: hoca bir kalıbı reddeder; kalıp bütün haftalarda aranır, yalnız seçilen hafta düzeltilir,
+    # kalıbın geçtiği öteki haftalar sonraki tur için kayda geçer.
+    "kalip_kaldir": {
+        "label": "Kalıbı kaldır", "target": "hafta", "scope": "hafta", "needs_text": True,
+        "text_label": "Kaldırılacak kalıp (sözcük ya da kısa ifade)",
+        "rule": "Öğretim elemanı şu kalıbı reddetti: \"{text}\". Destede bu kalıbı ve aynı işi gören eş kalıpları (çekimli ve "
+                "İngilizce karşılığı dahil) bul; her geçtiği cümleyi kalıpsız, aynı olguyu taşıyacak biçimde yeniden yaz. "
+                "Olguyu, rakamı ve sayfa yapısını değiştirme; kalıbın geçmediği sayfaları harfi harfine koru.",
+        "syncs": "Bu hafta; öteki haftalar kayda geçer"},
     "soru_kolaylastir": {
         "label": "Soruyu kolaylaştır", "target": "sinav", "scope": "soru",
         "rule": "Soruyu kolaylaştır: kısa cümleli kök, dört ayrı fikirli seçenek, ağır hesap yerine kural. Soru yine aynı sayfanın "
@@ -89,8 +98,40 @@ SLIDE_RE = re.compile(r"^## slide:", re.M)
 
 
 def catalog() -> list[dict]:
-    return [{"key": k, "label": v["label"], "target": v["target"], "scope": v["scope"], "syncs": v["syncs"]}
+    return [{"key": k, "label": v["label"], "target": v["target"], "scope": v["scope"], "syncs": v["syncs"],
+             **({"text_label": v["text_label"]} if v.get("needs_text") else {})}
             for k, v in COMMANDS.items()]
+
+
+def _fold(t: str) -> str:
+    return (t or "").replace("İ", "i").replace("I", "ı").lower()
+
+
+def pattern_hits(course_id: str, pattern: str, skip_week: int | None = None) -> list[dict]:
+    """Kalıbın geçtiği haftalar (her haftanın son sürümü, TR ve EN): hafta, geçiş sayısı, sayfa başlıkları (K-007)."""
+    pat = _fold(pattern).strip()
+    if not pat:
+        return []
+    rx = re.compile(r"(?<![\wçğıöşü])" + re.escape(pat) + r"(?![\wçğıöşü])" if pat[:1].isalnum() and pat[-1:].isalnum() else re.escape(pat))
+    rows = db.fetchall(
+        """select distinct on (week) week, md_tr, md_en from public.week_drafts where course_id=%s
+           order by week, version desc""", (course_id,))
+    out = []
+    for r in rows:
+        if r["week"] == skip_week:
+            continue
+        n, titles = 0, []
+        for md in (r["md_tr"], r["md_en"]):
+            for sl in split_slides(md or "")[1]:
+                k = len(rx.findall(_fold(sl)))
+                if k:
+                    n += k
+                    t = slide_title(sl)
+                    if t not in titles:
+                        titles.append(t)
+        if n:
+            out.append({"week": r["week"], "count": n, "slides": titles[:6]})
+    return out
 
 
 # --- Hafta metni ----------------------------------------------------------------------
@@ -139,12 +180,14 @@ def diff_slides(old_md: str, new_md: str) -> list[dict]:
     return out
 
 
-def build_week_command(cmd: dict, md: str, lang: str, week: int, slide: int | None, sources: str, glossary: str) -> str:
+def build_week_command(cmd: dict, md: str, lang: str, week: int, slide: int | None, sources: str, glossary: str,
+                       text: str = "") -> str:
     _, sl = split_slides(md)
+    rule = cmd["rule"].replace("{text}", text.replace('"', "'")) if cmd.get("needs_text") else cmd["rule"]
     target = (f"SEÇİLEN SAYFA: {slide + 1}. sayfa \"{slide_title(sl[slide])}\". Yalnız bu sayfayı ve anlatım notunu değiştir; "
               "öteki sayfaları harfi harfine koru.\n") if slide is not None and slide < len(sl) else "KAPSAM: destenin bütünü.\n"
     return (
-        f"HAFTA_NO: {week}\nKOMUT: {cmd['label']}\nKURAL: {cmd['rule']}\n{target}"
+        f"HAFTA_NO: {week}\nKOMUT: {cmd['label']}\nKURAL: {rule}\n{target}"
         + ("İngilizce dosya: İngiliz yazımı, İngilizce sayı biçimi.\n" if lang == "en" else "")
         + (f"\nDERS SÖZLÜĞÜ:\n{glossary}\n" if glossary else "")
         + (f"\n<kaynaklar>\n{sources[:40000]}\n</kaynaklar>\n" if sources and cmd["scope"] == "sayfa" else "")
@@ -184,7 +227,10 @@ def run_week(c_run: dict, step) -> dict:
     new: dict[str, str] = {}
     slide = c_run.get("slide")
     step(f"{cmd['label']}: {'Türkçe' if first == 'tr' else 'İngilizce'} metin")
-    new[first] = clean_md(llm.write(prompts.SYSTEM, build_week_command(cmd, old[first], first, d["week"], slide, sources, glossary),
+    text = ((c_run.get("result") or {}).get("pattern") or "").strip()
+    if cmd.get("needs_text") and not text:
+        raise ProduceError("Kaldırılacak kalıbı yazın.")
+    new[first] = clean_md(llm.write(prompts.SYSTEM, build_week_command(cmd, old[first], first, d["week"], slide, sources, glossary, text),
                                     usage, f"komut_{first}"))
     if not split_slides(new[first])[1]:
         raise ProduceError("Komutun yanıtı sunum biçiminde gelmedi; yeniden deneyin.")
@@ -197,8 +243,13 @@ def run_week(c_run: dict, step) -> dict:
         else:
             new["en"] = old["en"]
         changes["en"] = diff_slides(old["en"], new["en"])
-    return {"draft_id": d["id"], "draft_version": d["version"], "layout": d["language_layout"], "settings": d["settings"],
-            "new_md": new, "changes": changes, "usage": usage.as_dict()}
+    out = {"draft_id": d["id"], "draft_version": d["version"], "layout": d["language_layout"], "settings": d["settings"],
+           "new_md": new, "changes": changes, "usage": usage.as_dict()}
+    if cmd.get("needs_text"):
+        # K-007: yalnız bu hafta düzeltilir; kalıbın geçtiği öteki haftalar sonraki tur için kayda geçer
+        out["pattern"] = text
+        out["other_weeks"] = pattern_hits(c_run["course_id"], text, skip_week=d["week"])
+    return out
 
 
 # --- Sınav ----------------------------------------------------------------------------
@@ -280,10 +331,18 @@ def execute(job: dict, step) -> dict:
     db.execute("update public.command_runs set status=%s, result=%s, finished_at=now() where id=%s", (status, Jsonb(res), rid))
     if status in ("rapor", "degisiklik_yok"):
         summary = (f"Kör çözüm: {res['solved']}/{res['total']} soru doğru çözüldü" if status == "rapor"
-                   else f"{COMMANDS[c_run['command']]['label']}: değişiklik önerilmedi")
+                   else f"{COMMANDS[c_run['command']]['label']}: değişiklik önerilmedi" + other_weeks_note(res))
         db.execute("insert into public.decisions(course_id, actor_id, instruction, summary, files, job_id) values (%s,%s,%s,%s,%s,%s)",
                    (c_run["course_id"], c_run["owner_id"], f"Komut: {COMMANDS[c_run['command']]['label']}", summary, Jsonb([]), job["id"]))
     return {"run_id": rid, "status": status, "changes": n}
+
+
+def other_weeks_note(res: dict) -> str:
+    """K-007 kaydı: kalıbın geçtiği öteki haftalar."""
+    ow = res.get("other_weeks") or []
+    if not ow:
+        return ""
+    return f"; \"{res.get('pattern', '')}\" sonraki tur için öteki haftalarda da kayıtlı: " + ", ".join(f"{w['week']}. hafta ({w['count']})" for w in ow)
 
 
 def apply_exam(c_run: dict, choice: int | None, job: dict, step) -> dict:
