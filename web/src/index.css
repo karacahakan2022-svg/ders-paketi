@@ -525,3 +525,6 @@ html { scroll-behavior: smooth; }
 @media (max-width: 640px) { .rule-ex { grid-template-columns: 1fr; gap: 0.25rem; } }
 .rule-ex button { border: 1px solid var(--sea); color: var(--sea); background: var(--surface); padding: 0.25rem 0.875rem; border-radius: var(--radius); }
 .rule-ex button:disabled { border-color: var(--rule); color: var(--ink-2); }
+.cmd-text { display: grid; gap: 0.25rem; min-width: 16rem; }
+.cmd-other { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: var(--radius); }
+.cmd-other ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }

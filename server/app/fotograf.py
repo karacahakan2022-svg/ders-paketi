@@ -1,8 +1,10 @@
 """Haftanın fotoğraf sayfaları ve fotoğraf/tasarım siteleri (ortaklık bağlantıları).
 
 Hoca kullanma hakkı olan fotoğrafı yükler, hangi içerik sayfasından sonra geleceğini ve TR/EN başlığını yazar.
-Fotoğraf ayrı, tek sayfadır: büyük fotoğraf ve altında iki dilde başlık. Fotoğrafçı, site ve lisans sayfaya yazılmaz;
-week_photos.source_note'ta kalır (ders-haftalik-sunum skill'i, DİY 402 karar 275-276).
+Fotoğraf ayrı, tek sayfadır: büyük fotoğraf ve altında tek satır başlık (iki dilli sunumda "TR başlık / EN title").
+Fotoğraf iki dilli sunumda bir kez yer alır; İngilizce sayfa için tekrarlanmaz. Altına başka hiçbir not yazılmaz:
+fotoğrafçı, takma ad, lisans ve site adı sayfaya girmez, week_photos.source_note'ta ve kaynak listesinde kalır (karar K-005).
+Sunuma gömülen fotoğraf uzun kenarı 1150 piksel, JPEG kalite 72 olarak yeniden kodlanır; PDF küçük kalır (karar K-006).
 
 Ortaklık bağlantıları: ücretli siteler (Adobe Stock, Shutterstock, iStock, Canva) haftanın konusuyla aranır.
 AFFILIATE_<ANAHTAR> ortam değişkeni ortaklık programının yönlendirme şablonunu tutar ("{url}" yerine hedef adres yazılır);
@@ -20,6 +22,8 @@ from . import db
 MAX_PER_WEEK = 3
 MAX_BYTES = 15 * 1024 * 1024
 LONG_SIDE = 2400
+EMBED_SIDE = 1150      # K-006: sunuma gömülen fotoğrafın uzun kenarı (piksel)
+EMBED_QUALITY = 72     # K-006: gömülen fotoğrafın JPEG kalitesi
 PHOTO_TAG = "dp-photo"
 
 PARTNERS = [
@@ -69,6 +73,23 @@ def normalize(data: bytes) -> tuple[bytes, int, int]:
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=88, optimize=True)
     return buf.getvalue(), img.width, img.height
+
+
+def embed_copy(data: bytes) -> bytes:
+    """Sunuma gömülecek kopya: uzun kenar en çok 1150 piksel, JPEG kalite 72 (K-006). Yüklenen asıl dosya değişmez."""
+    from PIL import Image
+    img = Image.open(io.BytesIO(data))
+    img.thumbnail((EMBED_SIDE, EMBED_SIDE))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=EMBED_QUALITY, optimize=True, progressive=True)
+    return buf.getvalue()
+
+
+def caption_line(ph: dict, langs: list[str]) -> str:
+    """Fotoğraf sayfasının tek başlık satırı (K-005): "TR / EN"; iki dil aynıysa ya da biri boşsa tek dil."""
+    caps = [(ph.get(f"caption_{lg}") or "").strip() for lg in langs]
+    caps = [c for i, c in enumerate(caps) if c and c not in caps[:i]]
+    return " / ".join(caps)
 
 
 def thumbnail(data: bytes, side: int = 360) -> bytes:
@@ -145,28 +166,24 @@ def insert_slides(pptx_path, photos: list[dict], layout: str, accent: str | None
     langs = {"TR": ["tr"], "EN": ["en"]}.get(layout, ["tr", "en"])
     added = 0
     for ph in photos[:MAX_PER_WEEK]:
-        caps = [(ph.get("caption_tr") or "").strip() if "tr" in langs else "", (ph.get("caption_en") or "").strip() if "en" in langs else ""]
-        caps = [c for c in caps if c]
+        cap = caption_line(ph, langs)
         s = prs.slides.add_slide(prs.slide_layouts[6])
         tag = s.shapes.add_textbox(0, 0, 1, 1)
         tag.name = PHOTO_TAG
-        cap_h = 0.42 * max(1, len(caps)) + 0.15
+        cap_h = 0.57 if cap else 0.0
         box_w, box_h = W - 2 * M, H - 0.5 - 0.55 - cap_h
         r = ph["width"] / ph["height"]
         pw, phh = (box_w, box_w / r) if box_w / r <= box_h else (box_h * r, box_h)
         px, py = (W - pw) / 2, 0.5 + (box_h - phh) / 2
-        pic = s.shapes.add_picture(io.BytesIO(load(ph["storage_path"])), Inches(px), Inches(py), Inches(pw), Inches(phh))
-        pic._element.find(".//{*}cNvPr").set("descr", " / ".join(caps)[:250] or "Fotoğraf")
-        tb = s.shapes.add_textbox(Inches(M), Inches(0.5 + box_h + 0.15), Inches(W - 2 * M), Inches(cap_h))
-        tf = tb.text_frame; tf.word_wrap = True
-        for i, c in enumerate(caps):
-            p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        pic = s.shapes.add_picture(io.BytesIO(embed_copy(load(ph["storage_path"]))), Inches(px), Inches(py), Inches(pw), Inches(phh))
+        pic._element.find(".//{*}cNvPr").set("descr", cap[:250] or "Fotoğraf")
+        if cap:
+            tb = s.shapes.add_textbox(Inches(M), Inches(0.5 + box_h + 0.15), Inches(W - 2 * M), Inches(cap_h))
+            tf = tb.text_frame; tf.word_wrap = True
+            p = tf.paragraphs[0]
             p.alignment = PP_ALIGN.CENTER
-            rr = p.add_run(); rr.text = c
-            rr.font.size = Pt(16 if i == 0 else 14)
-            rr.font.name = fonts[0] if i == 0 else fonts[1]
-            rr.font.color.rgb = acc if i == 0 else gray
-            rr.font.bold = i == 0
+            rr = p.add_run(); rr.text = cap
+            rr.font.size = Pt(16); rr.font.name = fonts[0]; rr.font.color.rgb = acc; rr.font.bold = True
         num = s.shapes.add_textbox(Inches(W - M - 1.0), Inches(H - 0.42), Inches(1.0), Inches(0.25))
         p = num.text_frame.paragraphs[0]; p.alignment = PP_ALIGN.RIGHT
         rr = p.add_run(); rr.text = "0"; rr.font.size = Pt(9); rr.font.color.rgb = gray

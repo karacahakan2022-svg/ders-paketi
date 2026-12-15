@@ -14,7 +14,8 @@ def _drain():
 
 def test_catalog_and_split():
     cat = komutlar.catalog()
-    assert len(cat) == 12 and sum(c["target"] == "hafta" for c in cat) == 8
+    assert len(cat) == 13 and sum(c["target"] == "hafta" for c in cat) == 9
+    assert next(c for c in cat if c["key"] == "kalip_kaldir")["text_label"]
     md = "---\nweek: 1\n---\n## slide: A\ntype: intro\n- bir.\n## slide: B\n- iki.\n"
     pre, sl = komutlar.split_slides(md)
     assert pre.startswith("---") and [komutlar.slide_title(s) for s in sl] == ["A", "B"]

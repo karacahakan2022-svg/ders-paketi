@@ -162,7 +162,12 @@ def pdf_filter(path: Path) -> str:
     name = "impress_pdf_Export" if path.suffix == ".pptx" else "writer_pdf_Export"
     opts = {"UseTaggedPDF": {"type": "boolean", "value": "true"},
             "PDFUACompliance": {"type": "boolean", "value": "true"},
-            "ExportBookmarks": {"type": "boolean", "value": "true"}}
+            "ExportBookmarks": {"type": "boolean", "value": "true"},
+            # K-006: PDF küçük kalır. Görseller JPEG kalite 72 ile yeniden kodlanır, 150 dpi üstü küçültülür
+            # (13,33 inç genişlikteki slaytta tam sayfa fotoğraf yaklaşık 2000 piksel; gömülü fotoğraf zaten 1150 piksel).
+            "Quality": {"type": "long", "value": "72"},
+            "ReduceImageResolution": {"type": "boolean", "value": "true"},
+            "MaxImageResolution": {"type": "long", "value": "150"}}
     return f"pdf:{name}:{json.dumps(opts, separators=(',', ':'))}"
 
 
