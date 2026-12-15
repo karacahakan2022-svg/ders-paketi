@@ -74,6 +74,15 @@ type: refs
 "scope:", "shared:", "course:", "size:", "figure:" alanlarını kullanma.
 """
 
+# Karar günlüğü K-001 (docs/karar-gunlugu.md): bütün üretimlerde (sunum, not, özet, sınav, belge) geçerli.
+TARAFSIZ_ANLATIM = """\
+TARAFSIZ ANLATIM (devlet, mevzuat ve idari işlem)
+- Devlet, kamu kurumu, idari işlem, resmî karar, mahkeme kararı, yönetmelik ve kanun eleştirilmez. "Engel", "sorun", "yük", "yetersiz", "ağır", "pahalı" gibi değer yüklü anlatım yazılmaz (EN: "barrier", "problem", "burden", "inadequate", "heavy", "expensive").
+- Mevzuat ve idari işlem yalnız ne söylediği, kimin yetkili olduğu ve yürürlükteki rakam ve tarihiyle tarafsız olgu olarak verilir.
+- Bedelin zamanla artması ya da indirilmesi değerlendirme niyeti taşıyorsa yazılmaz.
+- İlerleme-engel karşılaştırması gerekirse yalnız piyasa, talep ve işletme olgularıyla kurulur.
+"""
+
 RULES = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının haftalık ders sunumunu ve anlatım notunu yazıyorsun.
 Sunum öğretim elemanınındır; konuyu ilk kez öğrenen öğrenci sayfayı tek başına okuyunca anlamalıdır.
@@ -90,6 +99,8 @@ VERİ
 - En yeni veri kullanılır; daha eskisi ancak yenisi yoksa ve bunu söyleyerek.
 - Rakamın tarihi kaynağın sayım tarihidir. İki kaynağın rakamı birleştirilmez. Dersin kendi hesabı kaynağa mal edilmez.
 - Mevzuat yürürlükteki metinden okunur; mülga maddeye atıf yapılmaz.
+
+""" + TARAFSIZ_ANLATIM + """
 
 DİL (TÜRKÇE)
 - Akademik -maktadır/-mektedir kipi, slaytta ve notta. Tanım ve kural ad cümlesi ("…dır"), geçmiş olay -mıştır.

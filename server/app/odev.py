@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 from . import db, llm
 from .hafta import MIME, ProduceError, Workspace, file_prefix
 from .profile import CourseProfile
+from .prompts import TARAFSIZ_ANLATIM
 from .sinav import exam_langs, latest_week_md
 from .storage import storage
 
@@ -39,7 +40,7 @@ KURALLAR
 - rubric: 4-6 ölçüt, weight toplamı 100; her ölçüt için 4 (çok iyi), 3, 2, 1 düzeyinin gözlenebilir tanımı. Yerel verinin kalitesi, ara teslimler, sözlü savunma ve yapay zekâ beyanı ölçüt olarak bulunur.
 - ai_policy: hangi kullanıma izin var (dil düzeltme, kaynak arama, kod hatası), hangisine yok (verinin uydurulması, analizin tümüyle yazdırılması), beyan nasıl yapılır.
 - Türkçe akademik ve sade; "kritik", "kapsamlı", "X değil Y" kalıpları kullanılmaz.
-YANIT: Yalnız JSON nesnesi, kod çiti yok:
+""" + TARAFSIZ_ANLATIM + """YANIT: Yalnız JSON nesnesi, kod çiti yok:
 {"title": "...", "summary": "...", "outcomes": ["ÖÇ1"], "local_data": {"what": "...", "where": "...", "how": "...", "minimum": "..."},
  "tasks": ["..."], "milestones": [{"week_offset": 2, "title": "...", "deliverable": "...", "points": 15}],
  "final": {"deliverable": "...", "format": "...", "length": "...", "points": 40},

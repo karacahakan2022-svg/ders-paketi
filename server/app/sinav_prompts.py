@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from .prompts import TARAFSIZ_ANLATIM
+
 WRITER = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının çoktan seçmeli sınav sorularını yazıyorsun.
 Sorular yalnız verilen haftalık ders sunumlarına dayanır; öğrenci sunumları çalışmışsa her soruyu çözebilmelidir.
@@ -23,6 +25,8 @@ SORU KURALLARI
   Kolay soru da sunumu çalışmamış birinin genel bilgiyle ya da seçeneklerin biçiminden çözebileceği soru olmaz.
 - Aynı bilgi iki soruda sorulmaz. Haftaya düşen soru sayısına uyulur; sorular haftanın farklı sayfalarına yayılır.
 - Türkçe metin akademik ve sade; soru işareti yalnız kökün sonunda. İngilizce metin aynı olguları ve rakamları taşır (1,500 / 2.66 biçimi), İngiliz yazımı.
+
+""" + TARAFSIZ_ANLATIM + """
 
 YANIT: Yalnız JSON dizisi yaz, kod çiti ya da açıklama yok. Her eleman:
 {"week": "03", "basis": "W03/4", "oc": "ÖÇ2", "bloom": "uygulama", "difficulty": "orta", "numeric": false,
