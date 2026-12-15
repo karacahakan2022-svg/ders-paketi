@@ -10,6 +10,14 @@ export type Me = {
   department_id: string | null
   faculty: string
   department: string
+  rule_share?: { consent: boolean; at: string | null }
+}
+export type RuleSuggestion = { id: string; text: string; area: string; area_label: string; users: number; popular: boolean; same_field: boolean }
+export type RuleSuggestions = {
+  field: string
+  field_label: string
+  consent: boolean
+  groups: { theme: string; label: string; rules: RuleSuggestion[] }[]
 }
 export type MeUpdate = {
   full_name: string

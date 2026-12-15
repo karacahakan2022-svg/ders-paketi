@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db, formats, kapsam, kota, seed, temalar
+from . import db, formats, kapsam, kota, kural_havuzu, seed, temalar
 from .auth import User, current_user
 from .config import settings
 from .extract import extract_text, guess_mime, personal_data_reasons
@@ -31,6 +31,7 @@ async def lifespan(_app: FastAPI):
     if applied:
         log.info("uygulanan göçler: %s", applied)
     seed.seed()
+    kural_havuzu.seed()
     storage().ensure_bucket()
     yield
     db.close()
@@ -110,7 +111,7 @@ def _me(uid: str) -> dict:
     row = db.fetchone(
         """
         select u.id::text, u.email, u.full_name, u.title, u.is_admin, u.faculty, u.department,
-               u.faculty_id::text, u.department_id::text,
+               u.faculty_id::text, u.department_id::text, u.rule_share_consent_at,
                i.id::text as inst_id, i.name as inst_name, i.short_name as inst_short, i.email_domains,
                f.name as faculty_name, d.name as department_name
         from public.app_users u
@@ -132,6 +133,9 @@ def _me(uid: str) -> dict:
         # Seçilen birimin adı; listede yoksa hocanın yazdığı
         "faculty": row["faculty_name"] or row["faculty"],
         "department": row["department_name"] or row["department"],
+        # Ortak kural havuzuna adsız katkı için açık rıza (varsayılan kapalı)
+        "rule_share": {"consent": bool(row["rule_share_consent_at"]),
+                       "at": row["rule_share_consent_at"].isoformat() if row["rule_share_consent_at"] else None},
     }
 
 
@@ -362,6 +366,7 @@ def create_course(body: CourseIn, user: User = Depends(current_user)) -> dict:
     assert row
     row["code_status"] = kota.refresh_verification(row["id"])
     _log_decision(row["id"], user, "Ders açıldı", f"{row['code']} {row['name_tr']}")
+    _sync_rules(user)
     return _course_out(row)
 
 
@@ -389,7 +394,17 @@ def update_course(course_id: str, body: CourseIn, user: User = Depends(current_u
     changed = _changed_fields(old, row)
     if changed:
         _log_decision(course_id, user, "Ders profili güncellendi", "Değişen alanlar: " + ", ".join(changed))
+    if (old.get("profile") or {}).get("rules") != (row.get("profile") or {}).get("rules"):
+        _sync_rules(user)
     return _course_out(row)
+
+
+def _sync_rules(user: User) -> None:
+    """Rıza veren hocanın kurallarını ortak havuzla eşler; hata dersin kaydını bozmaz."""
+    try:
+        kural_havuzu.sync_user(user.id)
+    except Exception:  # noqa: BLE001
+        log.exception("kural havuzu eşlenemedi: %s", user.id)
 
 
 OUTSIDE_DEPT = "BOLUM_DISI"
@@ -549,6 +564,7 @@ def delete_course(course_id: str, user: User = Depends(current_user)) -> None:
     paths = [r["storage_path"] for r in db.fetchall("select storage_path from public.sources where course_id=%s", (course_id,))]
     paths += [r["text_path"] for r in db.fetchall("select text_path from public.sources where course_id=%s and text_path is not null", (course_id,))]
     db.execute("delete from public.courses where id=%s and owner_id=%s", (course_id, user.id))
+    _sync_rules(user)
     try:
         storage().delete(paths)
     except Exception:  # dosya silme hatası dersi geri getirmez; günlüğe yazılır
@@ -1786,3 +1802,57 @@ def produce_exam(course_id: str, exam: str, body: ExamIn, user: User = Depends(c
     _log_decision(course_id, user, body.instruction.strip() or f"{name} sınavını hazırla",
                   f"Üretim kuyruğa alındı: {st['questions']} çoktan seçmeli, {st.get('open_questions', 0)} yazılı soru, haftalar {', '.join(map(str, st['weeks']))}", job_id=job["id"])
     return {**job, "settings": st}
+
+
+# --- Ortak kural havuzu ------------------------------------------------------------
+
+class RuleShareIn(BaseModel):
+    consent: bool
+
+
+class RulePoolPatch(BaseModel):
+    status: Literal["onayli", "gizli", "ayiklandi"] | None = None
+    area: str | None = None
+    theme: str | None = None
+    text: str | None = Field(default=None, min_length=12, max_length=300)
+
+
+@app.put("/api/me/rule-share")
+def set_rule_share(body: RuleShareIn, user: User = Depends(current_user)) -> dict:
+    """Açık rıza: kurallar adsız olarak ortak havuza katılır. Geri alınınca katkılar silinir."""
+    return kural_havuzu.set_consent(user.id, body.consent)
+
+
+@app.get("/api/courses/{course_id}/rule-suggestions")
+def rule_suggestions(course_id: str, user: User = Depends(current_user)) -> dict:
+    course = _own_course(course_id, user)
+    out = kural_havuzu.suggestions(course.get("profile") or {})
+    out["consent"] = kural_havuzu.has_consent(user.id)
+    return out
+
+
+@app.post("/api/rule-pool/{rule_id}/adopted", status_code=204)
+def rule_adopted(rule_id: str, user: User = Depends(current_user)) -> None:
+    if not _is_uuid(rule_id) or not kural_havuzu.adopted(rule_id):
+        raise HTTPException(404, "Kural bulunamadı.")
+
+
+@app.get("/api/admin/rule-pool")
+def admin_rule_pool(status: str | None = None, user: User = Depends(current_user)) -> dict:
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici.")
+    return kural_havuzu.admin_list(status)
+
+
+@app.patch("/api/admin/rule-pool/{rule_id}")
+def admin_rule_pool_update(rule_id: str, body: RulePoolPatch, user: User = Depends(current_user)) -> dict:
+    if not (_me(user.id) or {}).get("is_admin"):
+        raise HTTPException(403, "Yalnız yönetici.")
+    if body.area and body.area not in kural_havuzu.AREAS or body.theme and body.theme not in kural_havuzu.THEMES:
+        raise HTTPException(422, "Geçersiz alan ya da kategori.")
+    if not _is_uuid(rule_id):
+        raise HTTPException(404, "Kural bulunamadı.")
+    row = kural_havuzu.admin_update(rule_id, body.status, body.area, body.theme, body.text)
+    if not row:
+        raise HTTPException(404, "Kural bulunamadı.")
+    return row

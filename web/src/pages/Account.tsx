@@ -5,6 +5,7 @@ import { UnitPicker, type UnitValue } from '../components/UnitPicker'
 import { api } from '../lib/api'
 import type { Usage, InviteStats } from '../lib/types'
 import { profileGaps, useMe } from '../lib/me'
+import { RuleShareToggle } from '../components/RuleShareToggle'
 
 const TITLES = ['Prof. Dr.', 'Doç. Dr.', 'Dr. Öğr. Üyesi', 'Öğr. Gör. Dr.', 'Öğr. Gör.', 'Arş. Gör. Dr.', 'Arş. Gör.']
 
@@ -72,6 +73,13 @@ export function Account({ onboarding = false }: { onboarding?: boolean }) {
       </form>
       {!onboarding && <PlanUsage />}
       {!onboarding && <Invite />}
+      {!onboarding && (
+        <section className="plan" aria-labelledby="havuz-h">
+          <h2 id="havuz-h">Ortak kural havuzu</h2>
+          <p>Derslerinize yazdığınız kurallar, onay verirseniz adsız olarak diğer öğretim elemanlarına öneri olur. Sık kullanılan kurallar sistemin varsayılan talimatlarını geliştirmekte de kullanılır.</p>
+          <RuleShareToggle />
+        </section>
+      )}
       {!onboarding && <Assets />}
     </section>
   )
