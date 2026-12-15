@@ -43,6 +43,18 @@ def month_findings(text):
         out.append(f"ay adı küçük harfle: '{(m.group(1) or m.group(2))}' (büyük harfle yazılır)")
     return out
 
+# K-009: iki noktadan sonra tam cümle büyük harfle başlar. Küçük harfle başlayan, en az dört kelimelik ve yüklemle
+# (-dır/-dir/-tır… ya da -maktadır/-mektedir) biten parça bulgu olur; liste ve öbek (yüklemsiz) yakalanmaz.
+COLON_LOWER = re.compile(r":\s+([a-zçğıöşü][^.:;]*?\b\w+(?:d[ıiuü]r|t[ıiuü]r)(?:lar|ler)?)\.")
+
+def colon_findings(text):
+    out = []
+    for m in COLON_LOWER.finditer(text):
+        seg = m.group(1)
+        if len(seg.split()) >= 4:
+            out.append(f"iki noktadan sonra tam cümle küçük harfle başlıyor: '{seg[:40]}…' (büyük harfle başlar)")
+    return out
+
 def nums(text, lang):
     t = text
     if lang == "tr":
@@ -118,7 +130,7 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
             if hit(pat, nlow): warn(f"slide {i} {lang} forbidden phrase '{pat.strip()}' in notes")
         if "?" in vis: warn(f"slide {i} {lang} question mark on slide")
         if lang == "tr":
-            for f in dict.fromkeys(month_findings(vis + " " + s["notes"])): warn(f"slide {i} tr {f}")
+            for f in dict.fromkeys(month_findings(vis + " " + s["notes"]) + colon_findings(vis + " " + s["notes"])): warn(f"slide {i} tr {f}")
         for item in s["visible"]:
             for sent in re.split(r"(?<=[.!])\s+", item):
                 wc = len(sent.split())

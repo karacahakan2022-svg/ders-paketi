@@ -85,12 +85,14 @@ TARAFSIZ ANLATIM (devlet, mevzuat ve idari işlem)
 - İlerleme-engel karşılaştırması gerekirse yalnız piyasa, talep ve işletme olgularıyla kurulur.
 """
 
-# Karar günlüğü K-002, K-003, K-004, K-008 (docs/karar-gunlugu.md): sunum, not, özet, sınav ve belgede geçerli.
+# Karar günlüğü K-002, K-003, K-004, K-008, K-009, K-010 (docs/karar-gunlugu.md): sunum, not, özet, sınav ve belgede geçerli.
 ORTAK_YAZIM = """\
 ORTAK YAZIM KURALLARI
-- Ay adları her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a. (EN: months are capitalised as usual.)
+- Ay adları ve özel adlar her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a. (EN: months are capitalised as usual.)
+- İki noktadan sonra tam bir cümle geliyorsa cümle büyük harfle başlar: "Dalgakıran aşamalı yapılamamaktadır: Dalgakıran bütün havuzu bir kerede korumaktadır." İki noktadan sonra liste ya da cümle olmayan öbek gelirse küçük harfle sürer.
 - Konunun doğru adı kullanılır: anlatılan şey ne ise o yazılır; üst alanın, komşu alanın ya da genel sektörün adı onun yerine geçmez (ör. konut satışı anlatılıyorsa "konut piyasası" yazılır, "inşaat sektörü" yazılmaz).
-- Özneden hemen sonra gelen ad özneyle tamlama gibi okunabiliyorsa özneden sonra virgül konur: "Marina, fiyatı hafta sonu gecesinde 180 euroya çıkarmaktadır." (virgülsüz "Marina fiyatı" tamlama, yani "marinanın fiyatı" diye okunur).
+- Özne ile yüklemin arasına giren belirteç ya da nesne öbeği okumayı zorlaştırıyorsa, özellikle özneden sonraki ad özneyle tamlama gibi okunabiliyorsa, özneden sonra virgül konur: "Marina, fiyatı 8 hafta sonu gecesinde 180 euroya çıkarmakta, 23 hafta içi gecesinde 140 euroya indirmektedir." (virgülsüz "Marina fiyatı" tamlama diye okunur).
+- İki kavramı yan yana koyup bir şey söylemeyen "X'i Y'den ayırmaktadır" cümlesi yazılmaz; yerine ne yapıldığı yazılır: "Yatırımcı geri alınamayan harcamayı baştan yapmakta, ertelenebilen harcamayı talep geldikçe yapmaktadır."
 - Kuralı her özneye genelleyen kesin cümle yazılmaz ("A'yı B ile karıştıran herkes C'yi sanmaktadır" gibi). Genel bir ihtimal gerekiyorsa olasılık kipi kullanılır ("sanabilir", "görülebilir").
 """
 

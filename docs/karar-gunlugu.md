@@ -13,9 +13,9 @@ Uygulandığı yerler:
 - `server/app/odev.py` → `SYSTEM`: proje ve ödev metni.
 - `server/toolkit/sablon/hakem-brifi-hafta.md` (kural 5) ve `hakem-brifi-sinav.md` (kural 8): denetimde ihlal bulgu sayılır.
 
-## K-002 · Ay adları (2026-12-15, Hakan)
+## K-002 · Ay adları ve özel adlar (2026-12-15, Hakan)
 
-Ay adları her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a.
+Ay adları ve özel adlar her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a.
 
 Uygulandığı yerler: `prompts.ORTAK_YAZIM` (sunum, not, özet, İngilizce eş, hazır komutlar), `sinav_prompts.WRITER` ve `OPEN_WRITER`, `odev.SYSTEM`; otomatik denetim `toolkit/build2/check2.py` (`month_findings`: eki kesmesiz ay adı; sayı ya da başka ay yanında küçük harfli ay adı). Denetim bulgusu düzeltme turuna girer.
 
@@ -49,8 +49,20 @@ Hoca bir kalıbı reddederse kalıp bütün haftalarda aranır; yalnız istenen 
 
 Uygulandığı yerler: hazır komut "Kalıbı kaldır" (`komutlar.COMMANDS["kalip_kaldir"]`, `pattern_hits`, `other_weeks_note`); önizlemede öteki haftalar listelenir, uygulanınca kayıt hafta sürümünün talimatına ve karar günlüğüne yazılır.
 
-## K-008 · Özneden sonra virgül (2026-12-15, Hakan)
+## K-008 · Cümle içi virgül (2026-12-15, Hakan)
 
-Özneden hemen sonra gelen ad özneyle tamlama gibi okunabiliyorsa özneden sonra virgül konur. Doğrusu: "Marina, fiyatı 8 hafta sonu gecesinde 180 euroya çıkarmakta, 23 hafta içi gecesinde 140 euroya indirmektedir." Virgülsüz "Marina fiyatı …" tamlama olarak ("marinanın fiyatı") okunur.
+Özne ile yüklemin arasına giren belirteç ya da nesne öbeği okumayı zorlaştırıyorsa özneden sonra virgül konur; özneden sonraki ad özneyle tamlama gibi okunabiliyorsa virgül zorunludur. Doğrusu: "Marina, fiyatı 8 hafta sonu gecesinde 180 euroya çıkarmakta, 23 hafta içi gecesinde 140 euroya indirmektedir." Virgülsüz "Marina fiyatı …" tamlama olarak ("marinanın fiyatı") okunur.
 
 Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar (sunum, not, özet, sınav, ödev, hazır komutlar); hakem brifi kural 6.
+
+## K-009 · İki noktadan sonra büyük harf (2026-12-15, Hakan)
+
+İki noktadan sonra tam bir cümle geliyorsa cümle büyük harfle başlar. Yanlış: "Dalgakıran aşamalı yapılamamaktadır: dalgakıran bütün havuzu bir kerede korumaktadır." Doğru: "… yapılamamaktadır: Dalgakıran bütün havuzu bir kerede korumaktadır." Sunum, anlatım notu, özet ve belgelerin hepsinde geçerlidir.
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM` ve onu kullanan bütün talimatlar; otomatik denetim `check2.py` (`colon_findings`: iki noktadan sonra küçük harfle başlayan, yüklemle biten en az dört kelimelik cümle bulgu olur).
+
+## K-010 · Anlamsız "ayırmaktadır" cümlesi (2026-12-15, Hakan)
+
+İki kavramı yan yana koyan "X'i Y'den ayırmaktadır" cümlesi bir şey söylemiyorsa yazılmaz; yerine ne yapıldığı yazılır. Örnek: "Yatırımcı geri alınamayan harcamayı baştan yapmakta, ertelenebilen harcamayı talep geldikçe yapmaktadır."
+
+Uygulandığı yerler: `prompts.ORTAK_YAZIM`; hakem brifi kural 6.

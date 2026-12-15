@@ -57,6 +57,7 @@ TOOLKIT = Path(__file__).resolve().parents[1] / "toolkit"
 def test_shared_rules_in_every_system_prompt():
     for text in (prompts.SYSTEM, sinav_prompts.WRITER, sinav_prompts.OPEN_WRITER, odev.SYSTEM):
         assert "Ağustos'ta" in text and "sanabilir" in text and "doğru adı" in text
+    assert "İki noktadan sonra tam bir cümle" in sinav_prompts.WRITER and "ayırmaktadır" in odev.SYSTEM
     assert "son cümlesi sonucu" in prompts.SYSTEM and '"Marina, fiyatı' in odev.SYSTEM
     assert "Marina A" not in str(komutlar.COMMANDS)
 
@@ -64,12 +65,17 @@ def test_shared_rules_in_every_system_prompt():
 def test_month_check(tmp_path):
     md = ("---\nweek: 3\nlang: tr\ntitle: Deneme\n---\n\n## slide: Deneme konusu\ntype: blocks\nnum: 3.1\nblock: Mevsim\n"
           "- Satışlar Ağustosta ve 15 ağustos 2026 tarihinde artmaktadır.\n- Kasımpaşa'da Mart'a kadar sürmektedir.\n"
-          "- İki değer aralıkta kalmaktadır.\n")
+          "- İki değer aralıkta kalmaktadır.\n"
+          "- Dalgakıran aşamalı yapılamamaktadır: dalgakıran bütün havuzu bir kerede korumaktadır.\n"
+          "- Gelir iki kalemden oluşmaktadır: bağlama ve hizmet.\n"
+          "- Marina tek bir kural uygulamaktadır: Fiyat sezona göre değişmektedir.\n")
     f = tmp_path / "tr.md"
     f.write_text(md, encoding="utf-8")
     out = subprocess.run([sys.executable, "build2/check2.py", str(f), "-"], cwd=TOOLKIT, capture_output=True, text=True).stdout
     found = [ln for ln in out.splitlines() if "ay adı" in ln]
     assert len(found) == 2 and "Ağustosta" in found[0] and "'ağustos'" in found[1]
+    colon = [ln for ln in out.splitlines() if "iki noktadan" in ln]
+    assert len(colon) == 1 and "dalgakıran bütün" in colon[0]
 
 
 def test_photo_caption_and_embed():
