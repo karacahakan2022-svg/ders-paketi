@@ -23,6 +23,26 @@ BAD_TR = ["bu bölüm", "bu slaytta", "sonuç olarak", "özetle", "kısacası", 
 BAD_EN = ["in short", "in summary", "crucial", "vital", " key ", "let us", "we will see", "this chapter", "in fact", "really",
           "the heart of", "a city on water", "course calculation", "course framework"]
 
+# K-002 (Ders Paketi, 2026-12-15): ay adı büyük harfle, ek kesmeyle (Ağustos'ta, Mayıs'tan, Temmuz-Ağustos)
+MONTHS = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+_TRL = "a-zçğıöşüâîû"
+MONTH_WORDS_OK = {"Kasımpaşa", "Martin", "Martı", "Martılar", "Nisantaşı", "Ekinci"}
+_M = "|".join(MONTHS)
+_M_LOW = "|".join(m.replace("Ş", "ş").replace("Ç", "ç").replace("Ö", "ö").replace("Ü", "ü").replace("İ", "i").lower() for m in MONTHS)
+MONTH_NO_APOS = re.compile(rf"(?<![{_TRL}A-ZÇĞİÖŞÜ])({_M})(?=[{_TRL}])")
+# küçük harfli ay adı yalnız sayı ya da başka bir ay yanındaysa yakalanır ("aralık", "ekim", "ocak" ortak sözcüktür)
+MONTH_LOWER = re.compile(rf"(?:\d\s+({_M_LOW})(?![{_TRL}])|(?<![{_TRL}])({_M_LOW})(?:\s+\d|-(?:{_M}|{_M_LOW})))")
+
+def month_findings(text):
+    out = []
+    for m in MONTH_NO_APOS.finditer(text):
+        word = re.match(rf"[A-ZÇĞİÖŞÜ{_TRL}]+", text[m.start():]).group(0)
+        if word in MONTH_WORDS_OK: continue
+        out.append(f"ay adına gelen ek kesmesiz: '{word}' (ör. Ağustos'ta)")
+    for m in MONTH_LOWER.finditer(text):
+        out.append(f"ay adı küçük harfle: '{(m.group(1) or m.group(2))}' (büyük harfle yazılır)")
+    return out
+
 def nums(text, lang):
     t = text
     if lang == "tr":
@@ -97,6 +117,8 @@ for i, (a, b) in enumerate(zip(tr["slides"], en["slides"]), start=1):
             if pat in ("önce ", "dahil ", "halinde"): continue
             if hit(pat, nlow): warn(f"slide {i} {lang} forbidden phrase '{pat.strip()}' in notes")
         if "?" in vis: warn(f"slide {i} {lang} question mark on slide")
+        if lang == "tr":
+            for f in dict.fromkeys(month_findings(vis + " " + s["notes"])): warn(f"slide {i} tr {f}")
         for item in s["visible"]:
             for sent in re.split(r"(?<=[.!])\s+", item):
                 wc = len(sent.split())

@@ -83,6 +83,14 @@ def test_photo_slide_in_deck(client):
     assert fotograf._slide_title(pages[i - 2]).endswith(target.lower())
     texts = " ".join(sh.text_frame.text for sh in pages[i].shapes if sh.has_text_frame)
     assert "Bakım için karaya alınmış yat" in texts and "hauled out" in texts and "Unsplash" not in texts
+    # K-005: tek başlık satırı "TR / EN", fotoğraf iki dilli destede bir kez; K-006: gömülü fotoğraf en çok 1150 piksel
+    caps = [sh.text_frame.text for sh in pages[i].shapes if sh.has_text_frame and sh.text_frame.text.strip() and not sh.text_frame.text.strip().isdigit()]
+    assert caps == ["Bakım için karaya alınmış yat / A yacht hauled out for maintenance"]
+    assert sum(fotograf._is_photo_slide(s) for s in pages) == 1
+    from PIL import Image
+    import io as _io
+    blob = next(sh for sh in pages[i].shapes if sh.shape_type == 13).image.blob
+    assert max(Image.open(_io.BytesIO(blob)).size) <= fotograf.EMBED_SIDE
     nums = [sh.text_frame.text for s in pages for sh in s.shapes if sh.has_text_frame and sh.top and sh.top > prs.slide_height * 0.9]
     assert nums == [str(k) for k in range(1, len(pages) + 1)]
 

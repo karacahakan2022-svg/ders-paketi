@@ -175,6 +175,10 @@ Araç kutusu ders.json "theme" alanından font_head, font_body ve style okur (re
 - `profile.rules_block()` kuralları haftalık sunum ve anlatım notu (`prompts.build_writer`), sınav ve quiz (`sinav_prompts.build_writer`) ve proje/ödev (`odev.build_user`) talimatlarına ekler. Dosya biçimi ve olgu doğruluğu kuralları önce gelir; çıktıyla ilgisi olmayan kural atlanır.
 - Kurallar kaydedildikten sonraki üretimlere uygulanır; önceki haftalar yeniden hazırlanınca değişir.
 
+## Ortak içerik kuralları (K-002 … K-008)
+
+Bütün derslerde geçerli yazım ve çıktı kuralları `docs/karar-gunlugu.md` içinde numaralıdır: ay adları (K-002, otomatik denetimde de), blok sonu ve genelleme (K-003), doğru ad (K-004), tek başlıklı fotoğraf sayfası (K-005), küçük PDF (K-006: gömülü fotoğraf 1150 piksel, JPEG 72), "Kalıbı kaldır" komutuyla bütün haftalarda tarama (K-007), tamlama gibi okunan özneden sonra virgül (K-008).
+
 ## Hazır komutlar
 
 Haftalar ve Sınavlar ekranında her hazır sürümün altında "Hazır komutlar" açılır (server/app/komutlar.py, migration 0018 command_runs).

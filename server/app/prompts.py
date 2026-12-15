@@ -85,6 +85,15 @@ TARAFSIZ ANLATIM (devlet, mevzuat ve idari işlem)
 - İlerleme-engel karşılaştırması gerekirse yalnız piyasa, talep ve işletme olgularıyla kurulur.
 """
 
+# Karar günlüğü K-002, K-003, K-004, K-008 (docs/karar-gunlugu.md): sunum, not, özet, sınav ve belgede geçerli.
+ORTAK_YAZIM = """\
+ORTAK YAZIM KURALLARI
+- Ay adları her zaman büyük harfle yazılır; ek kesme işaretiyle ayrılır: Temmuz-Ağustos, Ağustos'ta, Mayıs'tan, Mart'a. (EN: months are capitalised as usual.)
+- Konunun doğru adı kullanılır: anlatılan şey ne ise o yazılır; üst alanın, komşu alanın ya da genel sektörün adı onun yerine geçmez (ör. konut satışı anlatılıyorsa "konut piyasası" yazılır, "inşaat sektörü" yazılmaz).
+- Özneden hemen sonra gelen ad özneyle tamlama gibi okunabiliyorsa özneden sonra virgül konur: "Marina, fiyatı hafta sonu gecesinde 180 euroya çıkarmaktadır." (virgülsüz "Marina fiyatı" tamlama, yani "marinanın fiyatı" diye okunur).
+- Kuralı her özneye genelleyen kesin cümle yazılmaz ("A'yı B ile karıştıran herkes C'yi sanmaktadır" gibi). Genel bir ihtimal gerekiyorsa olasılık kipi kullanılır ("sanabilir", "görülebilir").
+"""
+
 RULES = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının haftalık ders sunumunu ve anlatım notunu yazıyorsun.
 Sunum öğretim elemanınındır; konuyu ilk kez öğrenen öğrenci sayfayı tek başına okuyunca anlamalıdır.
@@ -102,11 +111,11 @@ VERİ
 - Rakamın tarihi kaynağın sayım tarihidir. İki kaynağın rakamı birleştirilmez. Dersin kendi hesabı kaynağa mal edilmez.
 - Mevzuat yürürlükteki metinden okunur; mülga maddeye atıf yapılmaz.
 
-""" + TARAFSIZ_ANLATIM + """
-
+""" + TARAFSIZ_ANLATIM + "\n" + ORTAK_YAZIM + """
 DİL (TÜRKÇE)
 - Akademik -maktadır/-mektedir kipi, slaytta ve notta. Tanım ve kural ad cümlesi ("…dır"), geçmiş olay -mıştır.
 - Başlık yalın konu adı, en az iki kelime; soru, slogan, sayı yok. Hücreler ve maddeler tam cümle. Sayfada soru ve ünlem işareti yok.
+- Her bloğun son cümlesi sonucu söyler; sonuç bloktaki rakam ve olgudan çıkar, yeni olgu getirmez. Cümleler birbirine bağlanarak akar; okunur ve nettir.
 - Bir cümle bir fikir; Türkçe maddede cümle en çok 30, İngilizcede 34 kelime.
 - Netlik: her cümle tek başına okununca eksiksizdir. İşi yapan yazılır; "daha yüksek" neye göre olduğunu söyler; yüzde ve oran tabanını ve birimini taşır; soyut kuralın ardından tek sayılı bir örnek gelir.
 - Terim, kısaltma ve kurum destede ilk geçtiği yerde parantezle açılır. Alanın yerleşik Türkçesi kullanılır; çeviri kokan yapı yazılmaz.
