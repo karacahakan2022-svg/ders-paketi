@@ -72,6 +72,7 @@ export type Profile = {
   textbook: string
   references: string
   style_notes: string
+  rules?: string[]
   narration?: 'oto' | 'sade' | 'standart' | 'akademik'
   treatment?: 'oto' | 'ozet' | 'dengeli' | 'derin'
   density?: 'oto' | 'az' | 'orta' | 'cok'

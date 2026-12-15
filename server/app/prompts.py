@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 
+from .profile import rules_block
+
 FORMAT = """\
 KAYNAK DOSYA BİÇİMİ (araç bu biçimi okur; başka biçim kullanma)
 
@@ -195,6 +197,7 @@ def build_writer(course: dict, profile: dict, week: int, st: dict, lang: str, so
         f"DERS TARİHİ: {date or 'boş bırak'}\n\n"
         + _course_block(course, profile, week) + "\n"
         + _settings_block(st, week) + "\n"
+        + (rules_block(profile) + "\n" if rules_block(profile) else "")
         + (f"ÖĞRETİM ELEMANININ BU HAFTA İÇİN NOTU:\n{instruction}\n\n" if instruction.strip() else "")
         + "KAYNAKLAR (öğretim elemanının yüklediği; rakam ve kuralları buradan al):\n"
         + (sources or "(Bu hafta için kaynak yüklenmedi. Yalnız emin olduğun, kaynağını ve yılını söyleyebildiğin olguları yaz; gerisini Doğrulanacaklar sayfasına koy.)")

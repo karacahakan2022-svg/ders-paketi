@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from . import db, llm
 from .hafta import MIME, ProduceError, Workspace, file_prefix
-from .profile import CourseProfile
+from .profile import CourseProfile, rules_block
 from .prompts import TARAFSIZ_ANLATIM
 from .sinav import exam_langs, latest_week_md
 from .storage import storage
@@ -62,6 +62,8 @@ def build_user(course: dict, profile: dict, kind: str, st: dict, slides: dict[st
         parts.append(f"ÖĞRENCİLER: {profile['student_profile']}")
     if st.get("local"):
         parts.append(f"YEREL BAĞLAM (hocanın önerisi): {st['local']}")
+    if rules_block(profile):
+        parts.append(rules_block(profile).rstrip())
     if instruction:
         parts.append(f"ÖĞRETİM ELEMANININ NOTU: {instruction}")
     parts.append("HAFTALIK SUNUMLAR:")
