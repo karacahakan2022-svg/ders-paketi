@@ -286,7 +286,7 @@ export function ProfileForm() {
         </Section>
 
         <Section id="kurallar" title="Kendi kurallarınız" hint="Kural, bu derste her hazırlanan şeye uyulacak bir isteğinizdir: sunum, anlatım notu, sınav, quiz ve ödev bunlara göre yazılır. Örneklerden seçebilir ya da kendiniz yazabilirsiniz; her kural sistemi sizin dersinize göre öğretir.">
-          <RulesSection rules={p.rules ?? []} onChange={(r) => set('rules', r)} />
+          <RulesSection rules={p.rules ?? []} onChange={(r) => set('rules', r)} courseId={course?.id} />
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">

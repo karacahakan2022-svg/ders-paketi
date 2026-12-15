@@ -175,6 +175,19 @@ Araç kutusu ders.json "theme" alanından font_head, font_body ve style okur (re
 - `profile.rules_block()` kuralları haftalık sunum ve anlatım notu (`prompts.build_writer`), sınav ve quiz (`sinav_prompts.build_writer`) ve proje/ödev (`odev.build_user`) talimatlarına ekler. Dosya biçimi ve olgu doğruluğu kuralları önce gelir; çıktıyla ilgisi olmayan kural atlanır.
 - Kurallar kaydedildikten sonraki üretimlere uygulanır; önceki haftalar yeniden hazırlanınca değişir.
 
+## Ortak kural havuzu (K-013)
+
+Hocaların kuralları, açık rızayla, adsız ve kategorilere ayrılmış olarak bir havuzda toplanır; sık kullanılanlar başka hocalara öneri olur (`server/app/kural_havuzu.py`, migration 0021).
+
+- **Rıza**: hesap düzeyinde, varsayılan kapalı (`app_users.rule_share_consent_at`, `PUT /api/me/rule-share`). Hesap ve ders profilinde aynı kutu. Rıza geri alınınca hocanın katkıları silinir; başka katkısı kalmayan kural havuzdan çıkar.
+- **Eşleme**: ders açılınca, kuralları değişince ya da ders silinince `sync_user` hocanın bütün derslerindeki kuralları havuzla eşler. Aynı ya da çok benzer kural (kelime kümesi benzerliği ≥ 0,8) yeni satır açmaz, katkı sayısını artırır. Hoca kuralı silince katkısı düşer.
+- **Birinci süzgeç (kural tabanlı, `screen`)**: kişisel bilgi (e-posta, telefon, T.C. kimlik no, bağlantı, unvanla ad, "X Bey/Hanım"), kuruma özel bilgi (üniversite/fakülte adı, "bölümümüz", ders kodu, kurum form kodu, üniversite kısaltması), K-001'e aykırı dil (devlet/mevzuat sözcüğüyle birlikte "engel, sorun, yük, yetersiz, ağır, pahalı, eleştir…") ve model talimatını değiştirme girişimi. Bu kurallar havuza **hiç yazılmaz**.
+- **İkinci süzgeç (model, işçi)**: bekleyen kurallar 40'ar ya da en geç 10 dakikada bir tek çağrıda ucuz modelle (`kural_inceleme`, Haiku) incelenir; alan ve kategori atanır. Kişisel/kurumsal bulunan kural silinir; K-001 ya da biçim gerekçesiyle ayıklanan kural `ayiklandi` olur ve tekrar incelenmez.
+- **Kategoriler**: alan (genel, sunum, anlatım notu, sınav, quiz, ödev) × konu (örnek ve bağlam, kaynak ve olgu, dil ve üslup, yapı ve tekrar, soru ve etkileşim, ölçme ve zorluk, erişilebilirlik, görsel). Katkıda kurum değil, dersin geniş alanı (mühendislik, sağlık, denizcilik …) tutulur; öneriler aynı alandaki hocaların kurallarını öne alır.
+- **Öneri eşiği**: bir hoca kuralı en az 3 ayrı hocada görülmeden kimseye gösterilmez (`K_MIN`). Havuz boşken `server/app/data/kural_havuzu.json`'daki 33 derleme kural önerilir (açılışta yüklenir; yöneticinin gizlediğine dokunmaz).
+- **Ekran**: profilde "Kendi kurallarınız" bölümü kategori düğmeleriyle havuz önerilerini gösterir (`GET /api/courses/{id}/rule-suggestions`); "Ekle" sayacı `POST /api/rule-pool/{id}/adopted` (kimlik tutulmaz).
+- **Algoritmayı geliştirme**: `GET /api/admin/rule-pool` her kuralın hoca sayısını, alanlara dağılımını, eklenme sayısını ve 25+ hocadaki kurallar için "varsayılana aday" bayrağını verir; `PATCH /api/admin/rule-pool/{id}` gizler, kategori ya da metni düzeltir. Aday kural, karar günlüğüne yeni numarayla yazılarak varsayılan talimata alınır (kendiliğinden alınmaz).
+
 ## Ortak içerik kuralları (K-002 … K-010)
 
 Bütün derslerde geçerli yazım ve çıktı kuralları `docs/karar-gunlugu.md` içinde numaralıdır: ay adları ve özel adlar (K-002, otomatik denetimde de), blok sonu ve genelleme (K-003), doğru ad (K-004), tek başlıklı fotoğraf sayfası (K-005), küçük PDF (K-006: gömülü fotoğraf 1150 piksel, JPEG 72), "Kalıbı kaldır" komutuyla bütün haftalarda tarama (K-007), cümle içi virgül (K-008), iki noktadan sonra tam cümlede büyük harf (K-009, otomatik denetimde de), bir şey söylemeyen "ayırmaktadır" cümlesi yazılmaz (K-010).

@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef, Theme, WeekPhotos, WeekPhoto } from './types'
+import type { Asset, Course, Usage, CourseInput, Decision, EffectiveFormat, ExamCode, ExamInput, ExamsInfo, InstitutionItem, Job, Me, MeUpdate, ProduceInput, Source, Unit, WeekDraft, WeekJob, WeekRow, WeekVideo, WeekVideos, VideoSuggestion, FactStatus, WeekFacts, QuizInfo, AssignmentsInfo, AssignmentKind, AssignmentInput, InviteStats, WeekShare, PublicShare, SuggestJob, PlanChange, SourcePlan, SyllabusInfo, SyllabusPlan, SyllabusVersion, CommandInfo, CommandRun, SlideRef, Theme, WeekPhotos, WeekPhoto, RuleSuggestions } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -48,6 +48,9 @@ const json = (b: unknown) => JSON.stringify(b)
 export const api = {
   me: () => request<Me>('/api/me'),
   usage: () => request<Usage>('/api/me/usage'),
+  setRuleShare: (consent: boolean) => request<{ consent: boolean }>('/api/me/rule-share', { method: 'PUT', body: json({ consent }) }),
+  ruleSuggestions: (cid: string) => request<RuleSuggestions>(`/api/courses/${cid}/rule-suggestions`),
+  ruleAdopted: (id: string) => request<void>(`/api/rule-pool/${id}/adopted`, { method: 'POST' }),
   feedback: (b: { kind: 'hafta' | 'sinav'; draft_id: string; minutes_manual: number; minutes_review: number; quality: number | null; note: string }) =>
     request<unknown>('/api/feedback', { method: 'POST', body: json(b) }),
   videos: (cid: string, w: number) => request<WeekVideos>(`/api/courses/${cid}/weeks/${w}/videos`),

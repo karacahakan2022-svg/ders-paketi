@@ -41,6 +41,7 @@ TASKS: dict[str, tuple[str, str]] = {
     "facts": (SOLVER_MODEL, "low"),
     "video_pick": (CHEAP_MODEL, "low"),
     "bilgi_paketi": (SOLVER_MODEL, "low"),
+    "kural_inceleme": (CHEAP_MODEL, "low"),   # ortak kural havuzunun ikinci süzgeci (40 kural bir çağrıda)
 }
 FIRST_LANG_EN = "en_first"   # yalnız İngilizce derste ilk dil yazımı bu adla çağrılır
 

@@ -141,6 +141,10 @@ def run_one() -> bool:
     from . import rag
     if rag.index_one():
         return True
+    # Ortak kural havuzu: bekleyen kurallar biriktikçe (ya da 10 dakikada bir) tek ucuz çağrıyla incelenir.
+    from . import kural_havuzu
+    if kural_havuzu.review_pending():
+        return True
     job = claim()
     if not job:
         return False
