@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from .profile import rules_block
+
 WRITER = """\
 SEN: Türkiye'deki bir üniversitede ders veren öğretim elemanının çoktan seçmeli sınav sorularını yazıyorsun.
 Sorular yalnız verilen haftalık ders sunumlarına dayanır; öğrenci sunumları çalışmışsa her soruyu çözebilmelidir.
@@ -61,6 +63,8 @@ def build_writer(course: dict, profile: dict, plan: dict[str, int], langs: list[
     if difficulty:
         parts.append("ZORLUK_HEDEFİ: " + ", ".join(f"{k} {v}" for k, v in difficulty.items() if v)
                      + ". Zor sorular haftalara yayılır; her haftada en az bir orta ya da zor soru olur.")
+    if rules_block(profile):
+        parts.append(rules_block(profile).rstrip())
     if instruction.strip():
         parts.append(f"ÖĞRETİM ELEMANININ NOTU: {instruction.strip()}")
     if avoid:

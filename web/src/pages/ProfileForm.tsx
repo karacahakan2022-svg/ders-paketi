@@ -7,6 +7,7 @@ import { FormatSection } from '../components/FormatSection'
 import { LABEL, LANGS, SETTINGS, SLIDE_MAX, SLIDE_MIN, SLIDES } from '../lib/settings'
 import { Stepper } from '../components/Stepper'
 import { ProfileSuggest } from '../components/ProfileSuggest'
+import { RulesSection } from '../components/RulesSection'
 
 const KINDS: { v: AssessmentKind; l: string }[] = [
   { v: 'vize', l: 'Vize' }, { v: 'final', l: 'Final' }, { v: 'proje', l: 'Proje' }, { v: 'odev', l: 'Ödev' },
@@ -16,7 +17,7 @@ const KINDS: { v: AssessmentKind; l: string }[] = [
 const SECTIONS = [
   ['kunye', 'Künye'], ['format', 'Kurum ve format'], ['dil', 'Takvim ve sınav dili'], ['icerik', 'Amaç ve içerik'], ['ciktilar', 'Öğrenme çıktıları'],
   ['plan', 'Haftalık plan'], ['degerlendirme', 'Değerlendirme'], ['ogrenci', 'Öğrenci profili'],
-  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['uslup', 'Üslup'],
+  ['sozluk', 'Terim sözlüğü'], ['kaynakca', 'Kaynakça'], ['anlatim', 'Üretim ayarları'], ['kurallar', 'Kendi kurallarınız'], ['uslup', 'Üslup'],
 ] as const
 
 type Head = { code: string; name_tr: string; name_en: string; term: string }
@@ -282,6 +283,10 @@ export function ProfileForm() {
             {typeof p.slides_per_week === 'number' && !(SLIDES as readonly (string | number)[]).includes(p.slides_per_week) && <span className="ok">Seçili: {p.slides_per_week}</span>}
           </div>
           <p className="hint">Sayıya içerik sayfaları ve çözümlü örnek girer; kapak, giriş, terimler ve kaynakça sayfaları dâhil değildir. İki dilli düzende her slaytın Türkçesi ve İngilizcesi ayrı sayfadır.</p>
+        </Section>
+
+        <Section id="kurallar" title="Kendi kurallarınız" hint="Kural, bu derste her hazırlanan şeye uyulacak bir isteğinizdir: sunum, anlatım notu, sınav, quiz ve ödev bunlara göre yazılır. Örneklerden seçebilir ya da kendiniz yazabilirsiniz; her kural sistemi sizin dersinize göre öğretir.">
+          <RulesSection rules={p.rules ?? []} onChange={(r) => set('rules', r)} />
         </Section>
 
         <Section id="uslup" title="Üslup" hint="İsteğe bağlı. Kapsam etiketi her sayfaya hangi rejime ait olduğunu yazar; boş bırakılırsa kullanılmaz.">

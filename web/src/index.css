@@ -510,3 +510,18 @@ html { scroll-behavior: smooth; }
 .produce-when legend { font-weight: 600; font-size: 0.875rem; padding: 0; margin-bottom: 0.25rem; }
 .produce-when label { display: flex; gap: 0.5rem; align-items: baseline; font-weight: 400; }
 .produce-when input { width: auto; margin: 0; accent-color: var(--sea); }
+
+/* Kendi kurallarınız */
+.rules { display: grid; gap: 0.75rem; max-width: 52rem; }
+.rule-examples { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--sea-tint); border-radius: var(--radius); }
+.rule-lead { margin: 0; font-size: 0.9375rem; color: var(--ink-2); }
+.rule-ex { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.rule-ex.on { border-color: var(--sea); }
+.rule-area { font-size: 0.75rem; font-weight: 600; color: var(--sea); text-transform: uppercase; letter-spacing: 0.03em; }
+.rule-h { font-size: 1rem; margin: 0.5rem 0 0; }
+.rule-list textarea, .rule-new textarea { width: 100%; resize: vertical; }
+.rule-new label { display: grid; gap: 0.25rem; }
+.rule-new .hint { margin: 0.5rem 0 0; }
+@media (max-width: 640px) { .rule-ex { grid-template-columns: 1fr; gap: 0.25rem; } }
+.rule-ex button { border: 1px solid var(--sea); color: var(--sea); background: var(--surface); padding: 0.25rem 0.875rem; border-radius: var(--radius); }
+.rule-ex button:disabled { border-color: var(--rule); color: var(--ink-2); }
