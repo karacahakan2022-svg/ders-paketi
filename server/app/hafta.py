@@ -120,6 +120,8 @@ class Workspace:
         self.dir = Path(tempfile.mkdtemp(prefix="hafta-"))
         for sub in ("build", "build2", "tools"):
             shutil.copytree(TOOLKIT_DIR / sub, self.dir / sub, ignore=shutil.ignore_patterns("__pycache__", "calc"))
+        # K-011: Türkçe yazım seti check2.py'nin yanına (tek kaynak app/data/turkce_yazim.json)
+        shutil.copy(Path(__file__).parent / "data" / "turkce_yazim.json", self.dir / "build2" / "turkce_yazim.json")
         (self.dir / "ders.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
         for d in ("src", "json", "out"):
             (self.dir / d).mkdir()
