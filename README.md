@@ -11,6 +11,7 @@
 | `server/toolkit/` | Ders üretim araçları v10 (sunum, not, sınav, denetim betikleri) ve DİY402'den alınan `course_forms.py`, sıkı düzen sınav betikleri |
 | `server/toolkit/kurum/piri-reis/` | Piri Reis formları (FR.İBF.14, FR.İBF.İNG.02, FR.İBF.16 sınav kapağı) |
 | `supabase/migrations/` | Veritabanı şeması; API ve işçi açılışta kendisi uygular |
+| `docs/karar-gunlugu.md` | Numaralı içerik ve üretim kararları (K-001 tarafsız anlatım); model talimatları buna gönderme yapar |
 
 Tarayıcı veritabanına bağlanmaz; bütün veri API üzerinden gelir. Tablolarda RLS açık ve politika yoktur.
 

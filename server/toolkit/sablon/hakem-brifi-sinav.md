@@ -10,4 +10,5 @@ Her öğeyi TR ve EN için denetle ve yalnız gerçek sorunları, öğe kimliği
 5. AI izi ve dolgu: "bu yüzden", "yani", "çünkü" zinciri, retorik karşıtlık, belirsiz sözcük, dolgu giriş cümlesi, cevabı veren açılış cümlesi.
 6. Zorluk: her öğe için kolay/orta/zor (hedef 20/60/20); kökten tek başına cevaplanan öğe var mı (bütün rakamlar kökteyse aritmetiğe iner).
 7. TR-EN eşdeğerliği: aynı olgular, aynı doğru seçenek.
+8. Tarafsızlık (karar günlüğü K-001): kök, seçenek ya da gerekçe devlet, kamu kurumu, idari işlem, resmî karar, mahkeme kararı, yönetmelik ya da kanunu eleştiriyorsa; "engel, sorun, yük, yetersiz, ağır, pahalı" gibi değer yüklü anlatım varsa; mevzuat ne söylediği, kimin yetkili olduğu ve yürürlükteki rakam ve tarihi dışında değerlendiriliyorsa bulgudur.
 Öğe öğe numaralı liste, sonunda bir paragraf genel yargı.
